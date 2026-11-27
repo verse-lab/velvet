@@ -165,8 +165,15 @@ lemma checkRec_sound (name typed : Array Char) (_h0 : name.size ≠ 0) :
               · cases breaks; aesop
               · ac_rfl
           · cases breaks; aesop
-        · obtain ⟨breaks, hbreaks⟩ := ih (typed.size - (ti + 1)) (by omega) ni (ti + 1) hni (by linarith) h_check.right (by rfl)
-          grind
+        · obtain ⟨breaks, hb1, hb2, hb3, hb4, -, hb6⟩ :=
+            ih (typed.size - (ti + 1)) (by omega) ni (ti + 1) hni (by linarith) h_check.right (by rfl)
+          obtain ⟨⟨hni0, hprev⟩, -⟩ := h_check
+          refine ⟨breaks, hb1, hb2, hb3, hb4, fun h0 => by omega, fun _ => ?_⟩
+          obtain ⟨hle, hall⟩ := hb6 hni0
+          refine ⟨by omega, fun j hj1 hj2 => ?_⟩
+          by_cases hj : j = ti
+          · subst hj; simpa [getElem!_pos typed j (by omega)] using hprev
+          · exact hall j (by omega) hj2
       · grind
       · use #[typed.size]
         grind
@@ -311,7 +318,6 @@ prove_correct isLongPressedName by
     have hnot_long : (0 < ni ∧ typed[ti]! = name[ni - 1]!) ↔ False := by
       simp [show ¬(0 < ni ∧ typed[ti]! = name[ni - 1]!) from fun h => by simp [h.1, h.2] at if_cond_3]
     simp only [hok, ↓reduceIte] at continuation
-    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, hnot_long, ↓reduceIte]
@@ -332,7 +338,6 @@ prove_correct isLongPressedName by
     have hne : (typed[ti]! = name[name.size - 1]!) ↔ False := by
       simp [show typed[ti]! ≠ name[name.size - 1]! from fun h => by simp [h] at if_cond_2]
     simp only [hok, ↓reduceIte] at continuation
-    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, ↓reduceIte]

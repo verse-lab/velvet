@@ -12,10 +12,10 @@ public meta import Velvet.Core.VCGen.Driver
 public meta import Velvet.Core.VCGen.Progress
 public meta import Init.Data.Prod
 public meta import Lean.Elab.Tactic.VCGen.FrameProcAttr
-public meta import Lean.Meta.Sym.Simp.Attr
-public meta import Lean.Meta.Sym.Simp.ControlFlow
+public meta import Lean.Elab.Tactic.VCGen.SimpAttr
 public meta import Lean.Meta.Sym.Simp.EvalGround
-public meta import Lean.Meta.Sym.Simp.Forall
+public meta import Lean.Meta.Sym.Simp.Reduce
+public meta import Lean.Meta.Sym.Simp.ControlFlow
 public meta import Lean.Meta.Sym.Simp.Rewrite
 public meta import Lean.Meta.Sym.Simp.Simproc
 public meta import Lean.Elab.Tactic.Grind.Main
@@ -34,7 +34,7 @@ syntax (name := velvetVCGenTac) "velvet_vcgen" optConfig
   (&" until " term)?
   (&" frames " withPosition((colGe frameAlt)+))?
   (invariantAlts)?
-  (&" simplifying_assumptions" (ppSpace colGt ident)? (" [" ident,* "]")?)?
+  (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
   (&" with " vcgenDischarge)? : tactic
 
 namespace Grind
@@ -44,7 +44,7 @@ syntax (name := velvetVCGenGrind) "velvet_vcgen" optConfig
   (&" until " term)?
   (&" frames " withPosition((colGe frameAlt)+))?
   (invariantAlts)?
-  (&" simplifying_assumptions" (ppSpace colGt ident)? (" [" ident,* "]")?)?
+  (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
   : grind
 
 end Grind
@@ -61,6 +61,25 @@ resulting invariants and VCs.
 /-- A local helper for running config elaborators in TermElabM. -/
 private meta def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=
   x.run { elaborator := `mvcgen } |>.run' { goals }
+
+/--
+Elaborate a term `t` of a `[...]` argument list once, as `simp` does: the result is the proof `t`
+with its metavariables abstracted, and the level parameters that the abstraction introduces. `none`
+when `t` elaborates to a `sorry`.
+-/
+private meta def elabProofArg (term : Syntax) : TermElabM (Option (Array Name × Expr)) :=
+  Term.withoutModifyingElabMetaStateWithInfo <| withRef term do
+    let e ← Term.elabTerm term .none
+    Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
+    let e ← instantiateMVars e
+    if e.hasSyntheticSorry then
+      return none
+    let e := e.eta
+    if e.hasMVar then
+      let r ← abstractMVars e
+      return some (r.paramNames, r.expr)
+    else
+      return some (#[], e)
 
 /--
 Parse the optional `[...]` argument list for `vcgen`, partitioning entries into
@@ -101,12 +120,15 @@ public meta def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := fa
         simpStuff := simpStuff.push ⟨arg⟩
         continue
       let term := arg[2]
-      match ← Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩ with
+      -- Deprecated constants are reported below if they are used as a spec, and by `simp` otherwise.
+      match ← Term.withoutCheckDeprecated (Term.resolveId? term (withInfo := true)) <|>
+          Term.elabCDotFunctionAlias? ⟨term⟩ with
       | some (.const declName _) =>
         try
           let some thm ← mkSpecTheoremFromConst declName explicitSpecPrio
             | throwError "not a spec theorem"
           specThms := specThms.insert thm
+          withRef term <| Term.checkDeprecatedCore declName
         catch _ =>
           simpStuff := simpStuff.push ⟨arg⟩
       | some (.fvar fvar) =>
@@ -120,19 +142,7 @@ public meta def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := fa
         -- A term that is not a bare identifier (e.g. `show l = r from h`, `foo x`, `@foo`).
         -- Mirror `simp`: elaborate once, register a spec proof as a spec, and any other proof as a
         -- simp lemma (which `addSimpSpecs` turns into an equational spec).
-        let thm? ← Term.withoutModifyingElabMetaStateWithInfo <| withRef term do
-          let e ← Term.elabTerm term .none
-          Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
-          let e ← instantiateMVars e
-          if e.hasSyntheticSorry then
-            return none
-          let e := e.eta
-          if e.hasMVar then
-            let r ← abstractMVars e
-            return some (r.paramNames, r.expr)
-          else
-            return some (#[], e)
-        if let some (levelParams, proof) := thm? then
+        if let some (levelParams, proof) ← elabProofArg term then
           if let some thm ← mkSpecTheoremFromStx term proof explicitSpecPrio then
             specThms := specThms.insert thm
           else
@@ -165,19 +175,15 @@ public meta def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := fa
         catch _ => continue
   let backwardRules ← mkBackwardRules
   let allSpecThms ← addSimpSpecs specThms simpThms
-  let ctx : Lean.Elab.Tactic.VCGen.Context := { backwardRules }
+  let ctx : Lean.Elab.Tactic.VCGen.Context := { backwardRules, rintros := ← getRIntros }
   return (ctx, { specs := allSpecThms })
 
 /-- True iff `m` carries a `WPMonad m _ _` instance, i.e. it is a genuine weakest-precondition monad
-rather than a deep-embedding program type with a bespoke `WP`. The `Pred`/`EPred` `outParam`s are left
+rather than a deep-embedding program type with a bespoke `WP`. The `Pred`/`EPosts` `outParam`s are left
 as metavariables for instance search to fill; instance search runs at default transparency, while the
 caller reduces types at reducible transparency. -/
 private meta def isWPMonad (m : Expr) : MetaM Bool := withDefault do
-  try
-    let wpm ← mkConstWithFreshMVarLevels ``Std.WP.WPMonad
-    let (args, _, _) ← forallMetaTelescopeReducing (← inferType wpm)
-    unless ← isDefEq args[0]! m do return false
-    return (← synthInstance? (mkAppN wpm args)).isSome
+  try return (← synthInstanceOpt? ``Std.WP.WPMonad #[some m]).isSome
   catch _ => return false
 
 /-- Infer the program type of a `vcgen` goal, the key for frame-procedure selection and the expected
@@ -216,50 +222,36 @@ private meta def warnIgnoredConfig (config : Do.VCGen.Config) : MetaM Unit := do
     logWarning "vcgen: the `trivial` config option is currently ignored."
 
 /--
-Build `Sym.Simp.Methods` from a variant name and extra theorems.
-Supports the anonymous (default) variant. Named variants require a public
-`elabSimpMethods` API in `Lean.Elab.Tactic.Grind.Sym` (see TODO below).
+The theorems of `vcgen`'s simp set: the `@[vcgen_simp]` theorems and the arguments `args` of the
+`simp [...]` clause. An argument is a theorem or definition name, a local hypothesis, a proof term,
+or `*` for every local hypothesis that is a proposition.
 -/
-private meta def elabSymSimpParts
-    (variantId? : Option (TSyntax `ident))
-    (extraIds? : Option (Array (TSyntax `ident)))
-    : MetaM Sym.Simp.Methods := do
-  let variantName := variantId?.map (·.getId) |>.getD .anonymous
-  if !variantName.isAnonymous then
-    -- TODO: `resolveExtraTheorems`, `elabVariant`, and `elabSymSimproc` in
-    -- `Lean.Elab.Tactic.Grind.Sym` are module-private (non-`public section`).
-    -- To support named variants here, we need a public API such as:
-    --   `public def elabSymSimp (syn : Syntax) : GrindTacticM (Sym.Simp.Methods × ...)`
-    -- exposed from that module, plus a lightweight `GrindTacticM` runner
-    -- (the simproc elaborators only use `CoreM`/`MetaM` capabilities).
-    throwError "named Sym.simp variants are not yet supported in `vcgen`; \
-      use `vcgen simplifying_assumptions [thm₁, thm₂, ...]` with the default variant instead"
-  -- Resolve extra theorems (local hypotheses first, then global constants)
-  let mut extraThms : Array Sym.Simp.Theorem := #[]
-  if let some ids := extraIds? then
-    let lctx ← getLCtx
-    for id in ids do
-      if let some decl := lctx.findFromUserName? id.getId then
-        extraThms := extraThms.push (← Sym.Simp.mkTheoremFromExpr decl.toExpr)
-      else
-        let declName ← realizeGlobalConstNoOverload id
-        extraThms := extraThms.push (← Sym.Simp.mkTheoremFromDecl declName)
-  -- Build default variant methods
-  let symThms ← Sym.Simp.getSymSimpTheorems
-  let pre := Sym.Simp.simpControl >> Sym.Simp.simpArrowTelescope
-  let mut post : Sym.Simp.Simproc := Sym.Simp.evalGround >> symThms.rewrite
-  if !extraThms.isEmpty then
-    let mut thms : Sym.Simp.Theorems := {}
-    for thm in extraThms do thms := thms.insert thm
-    post := post >> thms.rewrite
-  return { pre, post }
-
-private meta def elabSimplifyingAssumptions (simpClause : Syntax) : MetaM (Option Sym.Simp.Methods) := do
-  if simpClause.getNumArgs == 0 then return none
-  let variantId? := if simpClause[1].getNumArgs != 0 then some ⟨simpClause[1][0]⟩ else none
-  let extraIds? := if simpClause[2].getNumArgs != 0
-    then some (simpClause[2][1].getSepArgs.map (⟨·⟩)) else none
-  pure (some (← elabSymSimpParts variantId? extraIds?))
+private meta def elabSimpTheorems (args : Array Syntax) : TermElabM Sym.Simp.Theorems := do
+  let mut thms ← vcgenSimpExt.getTheorems
+  for arg in args do
+    if arg.getKind == ``simpErase then
+      throwErrorAt arg "`vcgen simp [...]` cannot erase a theorem"
+    else if arg.getKind == ``simpStar then
+      for fvar in ← getPropHyps do
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr (mkFVar fvar))
+    else if arg.getKind == ``simpLemma then
+      unless arg[0].isNone && arg[1].isNone do
+        throwErrorAt arg "`vcgen simp [...]` takes no `←`, `↑` or `↓` modifier"
+      let term := arg[2]
+      match ← Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩ with
+      | some (.const declName _) =>
+        for thm in ← Sym.Simp.mkTheoremsFromDecl declName do
+          thms := thms.insert thm
+      | some (.fvar fvar) =>
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr (mkFVar fvar))
+      | _ =>
+        let some (levelParams, proof) ← elabProofArg term | continue
+        unless levelParams.isEmpty do
+          throwErrorAt term "`vcgen simp [...]` takes no universe-polymorphic proof term"
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr proof)
+    else
+      throwUnsupportedSyntax
+  return thms
 
 /--
 Pre-parse the optional `invariantAlts` syntax into a map from invariant number
@@ -333,7 +325,7 @@ private meta def elabRemainingInvariants (alts : Std.HashMap Nat Syntax)
       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
 
 /-- Parsed `vcgen` arguments shared by the two entry points. -/
-private structure ParsedArgs where
+structure ParsedArgs where
   config : Do.VCGen.Config
   ctx : Lean.Elab.Tactic.VCGen.Context
   scope : Scope
@@ -409,8 +401,27 @@ private meta def elabFrameDB (progTy : Expr) (alts : Array Syntax) : TermElabM F
       trace[Elab.Tactic.Do.vcgen] "`frames` pattern elaborated to {pat.pattern}"
     return { tree, entries }
 
+/-- Throw an error that names the fix when the goal belongs to the `Std.Do` program logic, or when
+the environment lacks the `Std.WP` theory that `vcgen` works with. -/
+private meta def checkStdWPGoal (goal : MVarId) : MetaM Unit := do
+  let hasStdWP := (← getEnv).contains ``Std.WP.Triple.intro
+  let isStdDo ← Meta.withReducible <| forallTelescopeReducing (← goal.getType) fun _ body =>
+    let head := body.consumeMData.getAppFn
+    return head.isConstOf ``Std.Do.Triple || head.isConstOf ``Std.Do.SPred.entails
+      || head.isConstOf ``Std.Tactic.Do.MGoalEntails
+  if isStdDo then
+    let importHint := if hasStdWP then m!"" else m!"add `import Std.WP` and "
+    throwError m!"vcgen: the goal is stated in the `Std.Do` program logic, but `vcgen` works on \
+      `Std.WP` triples"
+      ++ MessageData.hint' m!"To use `vcgen`, {importHint}restate the goal and its specifications \
+        with the definitions from `Std.WP`, such as `Std.WP.Triple`."
+  unless hasStdWP do
+    throwError m!"vcgen: the `Std.WP` program logic is not available"
+      ++ MessageData.hint' m!"Add `import Std.WP`."
+
 /-- Parse `vcgen` arguments. -/
 private meta def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
+  checkStdWPGoal goal
   let config ← runTacticM <| elabConfig stx[1]
   warnIgnoredConfig config
   -- `elimLets` defaults to `false` in `vcgen` (vs. `true` in upstream `mvcgen`):
@@ -433,9 +444,18 @@ private meta def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs
   let frameDB ← if stx[4].isNone then pure ({} : FrameDB)
     else elabFrameDB (← progTyFor "frames") stx[4][1].getArgs
   let invariantAlts? ← parseInvariantMap stx[5]
-  let hypSimpMethods ← elabSimplifyingAssumptions stx[6]
+  let simpArgs := if stx[6].isNone then #[] else stx[6][2].getSepArgs
+  let simpMethods ← if config.simp then
+      let thms ← elabSimpTheorems simpArgs
+      pure (some { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceControl
+                   post := Sym.Simp.evalGround >> thms.rewrite Sym.Simp.dischargeSimpSelf })
+    else if simpArgs.isEmpty then
+      pure none
+    else
+      throwErrorAt stx[6] "`vcgen simp [...]` conflicts with the config option `simp := false`"
   let ctx := { ctx with
-    hypSimpMethods,
+    simpMethods,
+    simpConfig := { maxSteps := config.simpMaxSteps, maxDischargeDepth := config.simpMaxDischargeDepth },
     frameProcs,
     useJP := config.jp,
     errorOnMissingSpec := config.errorOnMissingSpec,
@@ -547,7 +567,7 @@ private meta def elabVCGenDischarge(w? : Option (TSyntax `vcgenDischarge)) :
 
 public meta def elabVCGenCore : Tactic := fun stx => withMainContext do
   let `(tactic| velvet_vcgen%$tk $cfg:optConfig $[[$lems,*]]? $[until $u:term]? $[frames $fas*]? $(invs)?
-        $[simplifying_assumptions $(sa)? $[[$thms,*]]?]? $[with $w:vcgenDischarge]?) := stx
+        $[simp [$simpArgs,*]]? $[with $w:vcgenDischarge]?) := stx
     | throwUnsupportedSyntax
   let g? ← elabVCGenDischarge w
   -- Without `with`, no downstream grind step will read the E-graph, so opt out of
@@ -558,7 +578,7 @@ public meta def elabVCGenCore : Tactic := fun stx => withMainContext do
         let off ← `(optConfig| -internalize)
         pure (Lean.Parser.Tactic.appendConfig off cfg)
   let core ← `(grind| velvet_vcgen%$tk $cfg:optConfig $[[$lems,*]]? $[until $u:term]? $[frames $fas*]? $(invs)?
-        $[simplifying_assumptions $(sa)? $[[$thms,*]]?]?)
+        $[simp [$simpArgs,*]]?)
   let goal ← getMainGoal
   -- `clean := false` keeps inaccessible binder names (no `exposeNames`), so users can
   -- still rename them with `case vcN h => …`.

@@ -200,7 +200,7 @@ theorem go_structural (fl sl : Array Interval) (hpre : precondition fl sl)
     pairwiseDisjointClosed (intersectGo fl sl i j acc) := by
   induction h_measure : (fl.size - i) + (sl.size - j) using Nat.strong_induction_on
     generalizing i j acc with
-  | h m ih =>
+  | ind m ih =>
     rw [intersectGo.eq_def]
     split_ifs with hi hj hse hadv
     · have h_acc_valid : ∀ k, k < (acc.push (max fl[i]!.1 sl[j]!.1, min fl[i]!.2 sl[j]!.2)).size →
@@ -320,7 +320,7 @@ theorem go_union_eq (fl sl : Array Interval) (hpre : precondition fl sl)
     unionIntervalSets acc ∪ futureIntersections fl sl i j := by
   induction h_measure : (fl.size - i) + (sl.size - j) using Nat.strong_induction_on
     generalizing i j acc with
-  | h m ih =>
+  | ind m ih =>
     rw [intersectGo.eq_def]
     split_ifs with hi hj hse hadv hadv2
     · rw [futureIntersections_step_first fl sl hpre i j hi hj hadv]

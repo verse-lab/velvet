@@ -244,8 +244,9 @@ prove_correct pivotIndex by
     exact exit_postcondition nums ans i found ans_neg_one no_pivot_before found_pivot done
   case found_pivot =>
     rename_i nums
-    intro _
-    exact step_found_pivot nums left i found scanning.1 scanning.2 left_sum no_pivot_before is_pivot
+    obtain ⟨h1, -, h3⟩ :=
+      step_found_pivot nums left i found scanning.1 scanning.2 left_sum no_pivot_before is_pivot
+    exact ⟨h1, h3⟩
   case left_sum =>
     rename_i nums
     exact step_left_sum nums left i scanning.1 left_sum

@@ -1,16 +1,15 @@
 --- a/Lean/Elab/Tactic/VCGen/Util.lean
 +++ b/Velvet/Core/VCGen/Util.lean
-@@ -6,116 +6,127 @@
+@@ -6,185 +6,116 @@
  module
  
  prelude
 -public import Lean.Meta.Tactic.Grind.Main
-+public import Init.Data.Sum.Basic
  public import Lean.Elab.Tactic.VCGen.Context
 -public import Lean.Elab.Tactic.VCGen.Reduce
 +public import Lean.Elab.Tactic.VCGen.Util
-+public import Lean.Elab.Tactic.VCGen.WPApp
  public import Lean.Meta.Sym.AlphaShareBuilder
+ public import Lean.Meta.Sym.InstantiateMVarsS
  public import Lean.Meta.Sym.Intro
 -public import Lean.Meta.Sym.Simp.Goal
 -public import Lean.Meta.Sym.Simp.Telescope
@@ -18,8 +17,6 @@
 +public import Lean.Meta.Transform
 +public import Lean.Meta.Sym.AbstractS
 +public import Lean.Meta.Sym.InstantiateS
-+public import Lean.Meta.Sym.Simp.ControlFlow
-+public import Lean.Meta.Sym.Simp.Rewrite
 +public import Velvet.Core.Named
  
 -open Lean Meta Sym Lean.Order
@@ -33,27 +30,41 @@
 -hygienic binder introduction, hypothesis-internalization for grind, and the emission-time cleanup
 -`cleanupVC`. None of these know anything about the entailment shapes `solve` decomposes.
 +Velvet overrides of the upstream VCGen utilities: binder introduction and VC cleanup keep
-+Velvet's named clauses, and generated control flow is simplified. Everything else, including
-+`isProgramName` and `numBindersToIntro`, is imported from the toolchain.
++Velvet's named clauses. Everything else, including `isProgramName` and `numBindersToIntro`, is
++imported from the toolchain.
  -/
  
 -namespace Lean.Elab.Tactic.VCGen
-+/-- Narrow methods for simplifying generated control flow and applied pure embeddings. -/
-+public def mkGeneratedControlSimpMethods : MetaM Sym.Simp.Methods := do
-+  let mut thms : Sym.Simp.Theorems := {}
-+  for declName in #[``Sum.isRight_inl, ``Sum.isRight_inr,
-+      ``Lean.Order.CompleteLattice.ofProp_apply] do
-+    thms := thms.insert (← Sym.Simp.mkTheoremFromDecl declName)
-+  return {
-+    pre := fun e => do
-+      -- Programs, and the binder-name hints that `vcgen` consumes, are left to `vcgen`. Reducing
-+      -- inside them would, for example, turn a loop invariant's `match` on the loop state into
-+      -- projections, losing the state's names.
-+      if (isWPApp? e).isSome || e.isAppOfArity ``binderNameHint 6 then return .rfl (done := true)
-+      let some e' ← reduceHead? e | return ← Sym.Simp.simpControl e
-+      return .step e' (← mkAppM ``Eq.refl #[e']) (done := false)
-+    post := thms.rewrite
-+  }
++/-- Prepare the first `n` binders before `Sym.intros` introduces them into the goal.
+ 
+-/-- Completes the class application `@cls x₁ … xₙ` to an instance. The array `xs` works as in
+-`mkAppOptM`: `some x` fixes an argument and `none` leaves it to instance search. The result holds
+-all arguments of `cls` in order and the instance. Example: for `cls := ToEStack` and
+-`xs := #[some E]`, the result is `(#[E, T, instE, instT], inst)`. -/
+-public def synthInstanceOpt? (cls : Name) (xs : Array (Option Expr)) :
+-    MetaM (Option (Array Expr × Expr)) :=
+-  withNewMCtxDepth do
+-    let c ← mkConstWithFreshMVarLevels cls
+-    let (args, _, _) ← forallMetaTelescopeReducing (← inferType c)
+-    if xs.size > args.size then
+-      throwError "synthInstanceOpt?: too many arguments for `{cls}`"
+-    for arg in args, x? in xs do
+-      if let some x := x? then
+-        unless ← isDefEq arg x do return none
+-    let some inst ← synthInstance? (mkAppN c args) | return none
+-    let args ← args.mapM instantiateMVars
+-    let inst ← instantiateMVars inst
+-    if inst.hasExprMVar || args.any (·.hasExprMVar) then return none
+-    return some (args, inst)
++Worked example, preparing all three binders (`Named[bound] P` abbreviates a `Named.mk`
++wrapper with clause name `bound` and value `P`; `R` is any predicate on two naturals):
++```
++input:  ∀ (a b : Nat), ∀ (h : Named[bound] ((a, b).fst ≤ b)), R a b
++output: ∀ (a b : Nat), ∀ (h : a ≤ b), R a b
++names:  #[(a, false), (b, false), (bound, true)]
++```
++The Boolean records whether a clause supplied the name. `Sym.intros` will later introduce
++the last hypothesis as `bound`; preparation itself leaves the binder named `h`.
  
 -/-- Change `goal`'s `Prop`-typed target to the definitionally-equal `targetNew`, assigning `goal` a
 -fresh synthetic-opaque goal for `targetNew`, so the kernel checks the two types against each other.
@@ -65,29 +76,6 @@
 -  let mvarNew ← mkFreshExprSyntheticOpaqueMVar targetNew (← goal.getTag)
 -  goal.assign mvarNew
 -  return mvarNew.mvarId!
-+/-- Prepare the first `n` binders before `Sym.intros` introduces them into the goal.
- 
--/-- Internalize a backward rule's pattern into the current `SymM` share table. See
--`Pattern.shareCommon`. Designed for dot notation: `rule.shareCommon`. -/
--public def _root_.Lean.Meta.Sym.BackwardRule.shareCommon (rule : BackwardRule) : SymM BackwardRule :=
--  return { rule with pattern := ← rule.pattern.shareCommon }
-+Worked example, preparing all three binders (`Named[bound] P` abbreviates a `Named.mk`
-+wrapper with clause name `bound` and value `P`; `R` is any predicate on two naturals):
-+```
-+input:  ∀ (a b : Nat), ∀ (h : Named[bound] ((a, b).fst ≤ b)), R a b
-+output: ∀ (a b : Nat), ∀ (h : a ≤ b), R a b
-+names:  #[(a, false), (b, false), (bound, true)]
-+```
-+The Boolean records whether a clause supplied the name. `Sym.intros` will later introduce
-+the last hypothesis as `bound`; preparation itself leaves the binder named `h`.
- 
--/--
--`VCGenM` wrapper around `BackwardRule.apply`. Behaves identically to
--`rule.apply goal` unless the application fails and `Context.debug` is on.
--In that case it retries on a fresh metavariable whose type is the
--`unfoldReducible`-normalized goal type. If the retry succeeds, an earlier
--step forgot a normalization; we throw a hard error pointing at the rule and
--the missing reduction.
 +As we descend, `withLocalDecl` gives each earlier binder a temporary local declaration.
 +At `h`, we have `fvars = #[a, b]`. Its domain still uses bound-variable indices: `#0`
 +refers to the nearest earlier binder (`b`), and `#1` to `a`. The steps for that domain are:
@@ -100,43 +88,23 @@
 +Reduction now sees locals whose types it can look up. We share the expressions before
 +using Sym operations, including each fresh local returned by `withLocalDecl`.
  
--`ruleDesc?` describes the rule for debug output. When `none`, the description
--is reconstructed from `rule.expr.getAppFn` — works for the common case of a
--constant rule. Pass a custom message for dynamically-built rules.
+-/-- Internalize a backward rule's pattern into the current `SymM` share table. See
+-`Pattern.shareCommon`. Designed for dot notation: `rule.shareCommon`. -/
+-public def _root_.Lean.Meta.Sym.BackwardRule.shareCommon (rule : BackwardRule) : SymM BackwardRule :=
+-  return { rule with pattern := ← rule.pattern.shareCommon }
 +We next visit the body with `fvars = #[a, b, h]`. With no binders left to prepare, it
 +returns `R #2 #1` unchanged: the body still uses indices, with `#0` reserved for `h`.
 +On the way back out, `abstractFVars (a ≤ b) #[a, b]` restores the domain `#1 ≤ #0`.
 +`mkForallS` attaches that domain to the already rebuilt body. Repeating this for `b` and
 +`a` yields the output above, with no temporary locals escaping into the result.
  
--Designed for dot notation: `rule.applyChecked goal`. Requires
--`open Lean.Elab.Tactic.VCGen` in scope so that the dot lookup resolves.
---/
--public def Lean.Meta.Sym.BackwardRule.applyChecked (rule : BackwardRule) (goal : MVarId)
--    (ruleDesc? : Option MessageData := none) : VCGenM ApplyResult := do
--  let r ← rule.apply goal
--  match r with
--  | .goals _ => return r
--  | .failed =>
--    unless (← read).debug do return r
--    let originalType ← goal.getType
--    let normalized ← unfoldReducible originalType
--    if normalized == originalType then return r
--    let succeeded ← Lean.Meta.withoutModifyingMCtx do
--      let goal' ← Meta.mkFreshExprSyntheticOpaqueMVar normalized
--      match ← rule.apply goal'.mvarId! with
--      | .goals _ => return true
--      | .failed => return false
--    if succeeded then
--      let ruleDesc := ruleDesc?.getD <|
--        match rule.expr.getAppFn with
--        | .const declName _ => m!"`{.ofConstName declName}`"
--        | _ => m!"<rule constructed from expression>"
--      throwError m!"[vcgen +debug] BackwardRule {ruleDesc} failed to \
--        apply to:{indentExpr originalType}\nbut succeeded after `unfoldReducible`-\
--        normalization to:{indentExpr normalized}\nAn earlier step is missing a normalization. \
--        Re-run with `set_option pp.all true` to see the structural difference."
--    return r
+-/--
+-`VCGenM` wrapper around `BackwardRule.apply`. Behaves identically to
+-`rule.apply goal` unless the application fails and `Context.debug` is on.
+-In that case it retries on a fresh metavariable whose type is the
+-`unfoldReducible`-normalized goal type. If the retry succeeds, an earlier
+-step forgot a normalization; we throw a hard error pointing at the rule and
+-the missing reduction.
 +A let binder also occupies an index. For `∀ a : Nat, let b := a + 1; P a b → Q`, the
 +domain `P #1 #0` opens to `P a b` using `#[a, b]`. Here `b` is a temporary local of type
 +`Nat`; we do not substitute `a + 1`. Rebuilding restores the original let and its value. -/
@@ -175,6 +143,39 @@
 +    | _, _ => return (type, acc)
 +  visit n type #[] #[]
  
+-`ruleDesc?` describes the rule for debug output. When `none`, the description
+-is reconstructed from `rule.expr.getAppFn` — works for the common case of a
+-constant rule. Pass a custom message for dynamically-built rules.
+-
+-Designed for dot notation: `rule.applyChecked goal`. Requires
+-`open Lean.Elab.Tactic.VCGen` in scope so that the dot lookup resolves.
+--/
+-public def Lean.Meta.Sym.BackwardRule.applyChecked (rule : BackwardRule) (goal : MVarId)
+-    (ruleDesc? : Option MessageData := none) : VCGenM ApplyResult := do
+-  let r ← rule.apply goal
+-  match r with
+-  | .goals _ => return r
+-  | .failed =>
+-    unless (← read).debug do return r
+-    let originalType ← goal.getType
+-    let normalized ← unfoldReducible originalType
+-    if normalized == originalType then return r
+-    let succeeded ← Lean.Meta.withoutModifyingMCtx do
+-      let goal' ← Meta.mkFreshExprSyntheticOpaqueMVar normalized
+-      match ← rule.apply goal'.mvarId! with
+-      | .goals _ => return true
+-      | .failed => return false
+-    if succeeded then
+-      let ruleDesc := ruleDesc?.getD <|
+-        match rule.expr.getAppFn with
+-        | .const declName _ => m!"`{.ofConstName declName}`"
+-        | _ => m!"<rule constructed from expression>"
+-      throwError m!"[vcgen +debug] BackwardRule {ruleDesc} failed to \
+-        apply to:{indentExpr originalType}\nbut succeeded after `unfoldReducible`-\
+-        normalization to:{indentExpr normalized}\nAn earlier step is missing a normalization. \
+-        Re-run with `set_option pp.all true` to see the structural difference."
+-    return r
+-
 -
 -open Sym Sym.Internal
 -open Lean.Elab.Tactic.VCGen
@@ -188,10 +189,9 @@
 -public def isProgramName (n : Name) : Bool :=
 -  !n.hasMacroScopes && !n.isImplementationDetail
 -
--/-- The leading binders of `type`, stopping at a binder over a product: `∀ (n : Nat) (p : α × β)`
--counts one, because `solve` splits `p` into one binder per component first. -/
+-/-- The number of leading `∀` and `let` binders of `type`. -/
 -public def numBindersToIntro : Expr → Nat
--  | .forallE _ d b _ => if d.isAppOf ``Prod then 0 else numBindersToIntro b + 1
+-  | .forallE _ _ b _ => numBindersToIntro b + 1
 -  | .letE _ _ _ b _ => numBindersToIntro b + 1
 -  | _ => 0
 -
@@ -221,29 +221,39 @@
      let .goal _ goal ← Sym.intros goal names | return goal
      return goal
  
-@@ -124,37 +135,6 @@
+-public def instantiateBinderDomains (goal : MVarId) : VCGenM MVarId := do
+-  let target ← goal.getType
+-  let target' ← go target
+-  if isSameExpr target' target then return goal else goal.replaceTargetDefEqFast target'
+-where
+-  go : Expr → SymM Expr
+-  | e@(.forallE _ d b _) => do e.updateForallS! (← instantiateMVarsS d) (← go b)
+-  | e@(.letE _ t v b _) => do e.updateLetS! (← instantiateMVarsS t) v (← go b)
+-  | e => return e
+-
+ /-- `introsHygienicN` for every non-`Prod` binder the goal leads with. -/
+ public def introsHygienic (goal : MVarId) : VCGenM MVarId := do
+   let goal ← instantiateBinderDomains goal
    introsHygienicN goal (numBindersToIntro (← goal.getType))
  
  /--
--Simplify the goal's target with the configured hypothesis simp methods (a no-op without
--`Context.hypSimpMethods`), threading the persistent simp cache through `VCGenM`'s state.
--`.noProgress` is forwarded to the caller.
+-Simplify the hypotheses of the goal's target `h₁ → … → hₙ → G` with `Context.simpMethods`, leaving
+-`G` untouched, and thread the persistent simp cache through `VCGenM`'s state. `.noProgress` is
+-forwarded to the caller.
 --/
 -public def simpGoalTelescope (goal : MVarId) : VCGenM Sym.SimpGoalResult := do
--  let some methods := (← read).hypSimpMethods | return .noProgress
--  let methods := { methods with pre := Sym.Simp.simpTelescope }
+-  let some methods := (← read).simpMethods | return .noProgress
 -  let target ← goal.getType
--  let (result, simpState') ← Sym.Simp.SimpM.run (Sym.Simp.simp target) methods {} (← get).simpState
--  modify fun s => { s with simpState := simpState' }
--  result.toSimpGoalResult goal
+-  (← runSimp methods (Sym.Simp.simpTelescope target)).toSimpGoalResult goal
 -
 -/--
 -Introduce the excess state arguments of an entailment goal `pre ⊑ rhs` whose lattice type is a
 -function type `σ₁ → … → σₙ → α`: repeatedly apply `stateArgIntro` (a backward rule for
 -`Lean.Order.le_of_forall_le`) and introduce the new state binder, until the lattice type is
--no longer a function type. Returns `none` when the carrier is not a function type (nothing to
--introduce); throws when the carrier is a function type that `le_of_forall_le` cannot peel, such as a
--dependent function lattice `(a : α) → β a → …`.
+-no longer a function type. A state binder that a `@[vcgen_rintro]` rule matches stays in the
+-target for `solve` to destructure. Returns `none` when the carrier is not a function type (nothing
+-to introduce); throws when the carrier is a function type that `le_of_forall_le` cannot peel, such
+-as a dependent function lattice `(a : α) → β a → …`.
 --/
 -public partial def introsExcessArgs (goal : MVarId) :
 -    VCGenM (Option MVarId) := goal.withContext do
@@ -252,6 +262,7 @@
 -  unless α.isForall do return none
 -  let .goals [goal] ← (← read).backwardRules.stateArgIntro.applyChecked goal
 -    | throwError "failed to apply {.ofConstName ``Lean.Order.le_of_forall_le} to goal{indentExpr type}"
+-  unless (Sym.getMatch (← getMCtx) (← read).rintros (← goal.getType)).isEmpty do return some goal
 -  let goal ← introsHygienic goal
 -  return (← introsExcessArgs goal) <|> some goal
 -
@@ -259,7 +270,7 @@
  Solves conjunctions whose leaves are `True` or `e₁ = e₂`, and returns a residual goal containing
  exactly the conjuncts that could not be solved.
  The goal is head-reduced first, so a conjunction that a `match` on a constructor or a projection
-@@ -169,22 +149,31 @@
+@@ -199,22 +130,31 @@
    let (goal, ty) ← match ← reduceHead? ty with
      | some ty' => pure (← goal.replaceTargetDefEqFast ty', ty')
      | none => pure (goal, ty)
@@ -293,7 +304,7 @@
        return some combined.mvarId!
    else if let some (ty, lhs, rhs) := ty.app3? ``Eq then
      let lhs ← reduceHead lhs
-@@ -201,4 +190,4 @@
+@@ -231,4 +171,4 @@
    else
      return some goal
  

@@ -58,7 +58,7 @@ public theorem Option.wp_bot {α : Type u} {Q : α → Prop} {E : Unit → Prop}
     · cases (CCPO.csup (α := Option α) (c := fun _ => False) emptyChain)
       · exact PartialOrder.rel_refl
       · constructor
-  rw [hcsup]
+  rw [hcsup, Option.wp_apply_eq]
   rfl
 
 public theorem fun_csup_apply_eq {α : Type u} {β : Type v} [CCPO β] {c : (α → β) → Prop} (hc : chain c) (x : α) :

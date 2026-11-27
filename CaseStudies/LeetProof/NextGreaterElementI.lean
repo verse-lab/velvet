@@ -248,7 +248,7 @@ prove_correct nextGreaterElementI by
     obtain ⟨j, hj, heq⟩ := valid.2.2 a answering
     rcases final_partition j hj with hmap | hstack
     · rcases hmap with ⟨kv, hmem, hkey⟩
-      exact Or.inr ⟨kv, hmem, by simpa [heq] using hkey⟩
+      exact ⟨kv, hmem, by simpa [heq] using hkey⟩
     · rw [finished] at hstack
       contradiction
   case final_partition =>

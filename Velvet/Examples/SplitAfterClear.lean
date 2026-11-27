@@ -8,19 +8,11 @@ open Std.WP Lean.Order
 namespace Velvet.Examples.SplitAfterClear
 
 /-
-`velvet_vcgen` fails to split an `if` program once a hypothesis has been cleared and the goal
-split by `constructor`. Each change below makes it work: keeping the hypothesis, or introducing
-`n` first. The failing case is pinned, so this file stops building once the bug is fixed.
+`velvet_vcgen` splits an `if` program also after a hypothesis has been cleared and the goal split
+by `constructor`, and when the hypothesis is kept or `n` is introduced first.
 -/
 
-/--
-error: Failed to apply split rule for ⏎
-  if n✝ = 0 then pure true
-  else do
-    let r ← q (n✝ - 1)
-    pure !r
--/
-#guard_msgs in
+/-- With `h` cleared, the program is split. -/
 example (q : Nat → Option Bool)
     (h : (∀ n, ⦃ ⌜n % 2 = 0⌝ ⦄ q n ⦃ fun r => ⌜r = true⌝; fun _ => ⌜True⌝ ⦄) ∧ True) :
     (∀ n, ⦃ ⌜n % 2 = 1⌝ ⦄ (if n = 0 then pure true else do let r ← q (n - 1); pure !r)

@@ -77,9 +77,13 @@ theorem countRange_explicit (n : Nat) :
     guard_hyp h_nonempty : ForIn.toList (List.range n) = i :: rest
     grind
   case vc3 =>
+    show
+      count = n
+    grind
+  case vc4 =>
     rename_i s s_1
     show
-      count = n ∧ s_1 = n
+      s_1 = n
     grind
   case count_tracks =>
     show
@@ -148,7 +152,12 @@ theorem countToReaderLimit_explicit :
   case vc3 =>
     rename_i a s s_1
     show
-      i = s_1 ∧ s = s_1
+      i = s_1
+    grind
+  case vc4 =>
+    rename_i a s s_1
+    show
+      s = s_1
     grind
   case reader_remaining =>
     show

@@ -41,7 +41,8 @@ prove_correct buildTreeMethod by
     all_goals grind [arrFold] }
   repeat' velvet_vcgen
   all_goals try grind [arrFold, depth, log2_up]
-  { rename_i l r _ _ _ _
+  { rename_i l r _ _ ih2 ih1
+    clear ih1 ih2
     have hlt : l < r := by grind
     simp [depth]
     rw [ensures4_1, ensures4]

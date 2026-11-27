@@ -64,6 +64,16 @@ do
 
 prove_correct isNonPrime by
   velvet_vcgen [isNonPrime] with try finish
+  case ret_iff =>
+    rename_i n
+    exact ⟨False.elim, fun h => h i ⟨i_lower, by omega⟩ if_cond_1⟩
+  case ret_iff =>
+    rename_i n
+    refine ⟨fun hr d hd => ?_, fun h => ret_iff.mpr fun d hd => h d ⟨hd.1, by omega⟩⟩
+    by_cases hdi : d = i
+    · subst hdi; exact if_cond_1
+    · exact ret_iff.mp hr d ⟨hd.1, by omega⟩
+  case ret_iff => exact ret_iff
   case result_iff =>
     rename_i n
     cases ret

@@ -66,7 +66,7 @@ each in `State.invariants` (1-based stable index) and try to inline-elaborate
 its matching user alt. Returns the remaining non-invariant subgoals for `work`
 to enqueue. Eager handling here ensures dependent VCs see `?inv` assigned by
 the time they reach `emitVC`. -/
-private def handleInvariantSubgoals (subgoals : List MVarId) : VCGenM (Array MVarId) := do
+def handleInvariantSubgoals (subgoals : List MVarId) : VCGenM (Array MVarId) := do
   let env ← getEnv
   let mut others : Array MVarId := #[]
   for sg in subgoals do
@@ -104,15 +104,6 @@ private def processNamedGoal (goal : Grind.Goal) : SymM (Option Grind.Goal) := d
   | .closed => return none
   | .noProgress => pure mvarId
   | .goal mvarId => pure mvarId
-  -- Removing `Named.mk` can expose a fresh beta-redex when a named StateT/ReaderT
-  -- assertion is applied to its state/environment arguments. The worklist's final
-  -- normalization ran before this unwrapping, so normalize the exposed target once
-  -- more while retaining the inherited Grind state.
-  let mvarId ← match ← Sym.simpGoal mvarId
-      (← mkGeneratedControlSimpMethods) with
-    | .closed => return none
-    | .noProgress => pure mvarId
-    | .goal mvarId => pure mvarId
   let mvarId ← match info.source? with
     | none => pure mvarId
     | some source =>
@@ -121,13 +112,32 @@ private def processNamedGoal (goal : Grind.Goal) : SymM (Option Grind.Goal) := d
   mvarId.setTag name
   return some { goal with mvarId }
 
+/-- Simplify the target of a verification condition with `Context.simpMethods`. -/
+def simpVC (goal : MVarId) : VCGenM Sym.SimpGoalResult := goal.withContext do
+  let some methods := (← read).simpMethods | return .noProgress
+  let target ← goal.getType
+  (← runSimp methods (Sym.Simp.simp target)).toSimpGoalResult goal
+
 /--
 Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
+`simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
+`until`, a missing spec or the step limit leaves behind keeps its program as written.
 Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
 so they never reach this path. Returns whether it closed the goal or unwrapped a named clause.
 -/
-public def emitVC (goal : Grind.Goal) : VCGenM Bool := do
+public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) : VCGenM Bool := do
   let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
+  if reason matches .noEntailment .. | .noProgress .. then
+    -- An invariant from an `invariants` alternative is assigned while the target is built, as in
+    -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
+    let target ← goal.mvarId.getType
+    let target' ← instantiateMVarsS target
+    unless isSameExpr target target' do
+      goal := { goal with mvarId := ← goal.mvarId.replaceTargetDefEqFast target' }
+    match ← simpVC goal.mvarId with
+    | .closed => return true
+    | .goal mvarId => goal := { goal with mvarId }
+    | .noProgress => pure ()
   goal ← processHypotheses goal
   if goal.inconsistent then return true
   let some mvarId ← cleanupVC goal.mvarId | return true
@@ -148,12 +158,12 @@ public def emitVC (goal : Grind.Goal) : VCGenM Bool := do
   modify fun s => { s with vcs := s.vcs.push { emittedGoal with mvarId } }
   return unwrapped
 
-private structure WorkItem where
+structure WorkItem where
   goal : Grind.Goal
   scope : Scope
 
-/-- Run the worklist on `goal`. Returns the number of steps taken: `solve` decomposing a goal, the
-simplifier closing or changing one, or `emitVC` closing one or unwrapping a named clause. -/
+/-- Run the worklist on `goal`. Returns the number of steps taken: `solve` decomposing a goal, or
+`emitVC` closing one or unwrapping a named clause. -/
 public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Nat := do
   let mvarId ← preprocessMVar goal.mvarId
   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
@@ -161,18 +171,14 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Nat := do
   while let some s := worklist.back? do
     worklist := worklist.pop
     if ← s.goal.mvarId.isAssigned then continue
+    if let some (jp, jumps) := (← get).pendingJoinPoints[s.goal.mvarId]? then
+      modify fun st => { st with pendingJoinPoints := st.pendingJoinPoints.erase s.goal.mvarId }
+      finalizeJoinPoint jp jumps
     let goal ← processHypotheses s.goal
     if goal.inconsistent then continue
     match ← solve s.scope goal.mvarId with
-    | .stop .outOfFuel | .stop (.untilPatternMatched _) =>
-      if ← emitVC goal then steps := steps + 1
-    | .stop _ =>
-      match ← Sym.simpGoal goal.mvarId (← mkGeneratedControlSimpMethods) with
-      | .closed => steps := steps + 1
-      | .noProgress => if ← emitVC goal then steps := steps + 1
-      | .goal mvarId =>
-          steps := steps + 1
-          worklist := worklist.push { goal := { goal with mvarId }, scope := s.scope }
+    | .stop reason =>
+      if ← emitVC goal reason then steps := steps + 1
     | .goals scope subgoals =>
       steps := steps + 1
       -- Handle invariant subgoals eagerly here, so that VC subgoals popped
@@ -201,7 +207,7 @@ public structure Result where
   steps : Nat := 0
 
 /--
-Generate verification conditions for a goal of the form `pre ⊑ wp e post epost s₁ ... sₙ` by repeatedly
+Generate verification conditions for a goal of the form `pre ⊑ wp e post eposts s₁ ... sₙ` by repeatedly
 decomposing `e` using registered `@[spec]` theorems.
 Return the VCs and invariant goals.
 

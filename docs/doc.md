@@ -529,19 +529,20 @@ prove_correct <method_name> by
   [case <tag> => <interactive_tactic>]*
 ```
 
-### Simplifying Assumptions
+### Simplifying VCs
 
 ```text
 velvet_vcgen [definitions_or_specs]
-  simplifying_assumptions [lemma₁, lemma₂]
+  simp [lemma₁, lemma₂]
   with <grind tactic>
 ```
 
 The first list supplies definitions to unfold, simp lemmas, or specification theorems.
-Registered `@[spec]` theorems are available automatically. The optional
-`simplifying_assumptions` clause simplifies hypothesis types with the listed lemmas.
-The optional `with` clause applies a grind-mode tactic, such as `finish` or
-`try finish`, to each generated VC.
+Registered `@[spec]` theorems are available automatically. `velvet_vcgen` simplifies
+hypotheses, state arguments and VCs with the `@[vcgen_simp]` theorems; the optional
+`simp [...]` clause adds the listed lemmas, and `velvet_vcgen -simp` turns the
+simplification off. The optional `with` clause applies a grind-mode tactic, such as
+`finish` or `try finish`, to each generated VC.
 
 ### Verification Condition Reports
 

@@ -166,10 +166,7 @@ public theorem div_pre_mono [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
   let post : PUnit.{u+1} → Pred := fun _ => ⊤
   rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost]
   rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost']
-  apply WP.wp_trans_monotone
-  · exact h
-  · intro _
-    exact PartialOrder.rel_refl
+  exact WP.wp_monotone_epost h
 
 public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
     [WPPartial m Pred EPred div_post div_pre] {α : Type u} (x : NonDetT mode m α) :
@@ -182,10 +179,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
   | vis c g ih =>
     intro post post' epost epost' hepost hpost
     dsimp [wp]
-    apply WP.wp_trans_monotone c
-    · exact hepost
-    · intro b
-      exact ih b post post' epost epost' hepost hpost
+    exact (WP.trans c).apply_mono (fun b => ih b post post' epost epost' hepost hpost) hepost
   | pickCont τ p g ih =>
     intro post post' epost epost' hepost hpost
     cases mode with
@@ -211,26 +205,26 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
       apply iSup_mono; intro stepPost
       refine meet_mono (meet_mono (meet_mono (meet_mono ?_ PartialOrder.rel_refl)
         PartialOrder.rel_refl) ?_) ?_
-      · apply ofProp_mono
+      · apply CompleteLattice.ofProp_mono
         intro h b
         exact PartialOrder.rel_trans (h b)
           (g_ih b (stepPost b) (stepPost b) epost epost' hepost
             (fun _ => PartialOrder.rel_refl))
-      · apply ofProp_mono
+      · apply CompleteLattice.ofProp_mono
         intro h b b'
         exact PartialOrder.rel_trans (h b b')
           (cont_ih b' post post' epost epost' hepost hpost)
-      · apply ofProp_mono
+      · apply CompleteLattice.ofProp_mono
         intro h b
         exact PartialOrder.rel_trans (h b) (div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) hepost)
     · apply iSup_mono; intro inv
       apply iSup_mono; intro measure
       refine meet_mono (meet_mono ?_ PartialOrder.rel_refl) ?_
-      · apply ofProp_mono
+      · apply CompleteLattice.ofProp_mono
         intro h b
         exact PartialOrder.rel_trans (h b)
           (g_ih b _ _ epost epost' hepost (fun _ => PartialOrder.rel_refl))
-      · apply ofProp_mono
+      · apply CompleteLattice.ofProp_mono
         intro h b
         exact PartialOrder.rel_trans (h b)
           (cont_ih b post post' epost epost' hepost hpost)
@@ -239,16 +233,21 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
 public noncomputable def wpInst [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
     [WPPartial m Pred EPred div_post div_pre] {α : Type u} :
     WP (NonDetT mode m α) α Pred EPred where
-  wpTrans x := ⟨wp x⟩
-  wp_trans_monotone x := wp_monotone x
+  trans x := PredTrans.mk (wp x) fun hpost hepost => wp_monotone x _ _ _ _ hepost hpost
+
+public theorem wp_eq [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
+    [WPPartial m Pred EPred div_post div_pre] {α : Type u} (x : NonDetT mode m α)
+    (post : α → Pred) (epost : EPred) :
+    Std.WP.wp (self := wpInst) x post epost = wp x post epost :=
+  congrFun (congrFun PredTrans.apply_mk post) epost
 
 public noncomputable instance instWPMonadNonDetT [WPMonad m Pred EPred]
     [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre] :
     WPMonad (NonDetT mode m) Pred EPred where
   toWP _ := wpInst
-  pure_le_wp_pure _ _ _ := PartialOrder.rel_refl
+  pure_le_wp_pure _ _ _ := by rw [wp_eq]; exact PartialOrder.rel_refl
   bind_le_wp_bind x f post epost := by
-    show wp x (fun a => wp (f a) post epost) epost ⊑ wp (x >>= f) post epost
+    simp only [wp_eq]
     rw [wp_bind]
 
 @[simp]
@@ -257,7 +256,7 @@ public theorem wp_pickSuchThat [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
     [wf : Findable p] (name : Lean.Name)
     (post : τ → Pred) (epost : EPred) :
     Std.WP.wp (NonDetT.pickSuchThat (m := m) (mode := mode) τ p (wf := wf) name) post epost =
-      mode.choice p post (div_pre epost) := rfl
+      mode.choice p post (div_pre epost) := wp_eq ..
 
 @[simp]
 public theorem wp_pick (τ : Type u) [Inhabited τ] [WPMonad m Pred EPred]
@@ -267,6 +266,7 @@ public theorem wp_pick (τ : Type u) [Inhabited τ] [WPMonad m Pred EPred]
       match mode with
       | .demonic => ⨅ (a : τ), post a
       | .angelic => ⨆ (a : τ), post a := by
+  rw [wp_eq]
   change mode.choice (fun _ => True) post (div_pre epost) = _
   cases mode
   · rw [choice_demonic]
@@ -287,6 +287,7 @@ public theorem wp_assume' [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
       match mode with
       | .demonic => (⌜¬as⌝ ⇨ div_pre epost) ⊓ (⌜as⌝ ⇨ post .unit)
       | .angelic => ⌜as⌝ ⊓ post .unit := by
+  rw [wp_eq]
   change mode.choice (fun _ => as) (fun _ => post .unit) (div_pre epost) = _
   cases mode with
   | demonic =>

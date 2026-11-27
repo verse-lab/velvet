@@ -53,11 +53,9 @@ do
 
 prove_correct insertionSort by
   velvet_vcgen [insertionSort] with try finish
-  case inner_sorted =>
-    intro i j hij hj_bound hj
-    by_cases hj_m : j = mind
-    · subst hj_m
-      rcases Nat.lt_or_eq_of_le hij with hi | rfl
-      · exact Int.le_trans (inner_sorted i (j - 1) (by omega) (by omega) (by omega)) (by omega)
-      · grind
-    · exact inner_sorted i j hij hj_bound hj_m
+  all_goals
+    intro i j hij hj hjm
+    have := inner_sorted i j
+    have := inner_sorted i (mind - 1)
+    have := inner_sorted (mind - 1) j
+    grind

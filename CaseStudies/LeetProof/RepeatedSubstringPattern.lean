@@ -174,7 +174,6 @@ prove_correct repeatedSubstringPattern by
     exact exit_postcondition s k found outer_sound outer_complete outer_done
   case outer_sound =>
     rename_i s
-    intro _
     have hj : j = s.size := by
       cases inner_done with
       | inl h => exact h

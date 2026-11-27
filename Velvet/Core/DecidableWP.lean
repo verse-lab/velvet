@@ -51,17 +51,19 @@ abbrev decideWP {m : Type u → Type v} [Monad m] [Assertion Pred] [Assertion EP
   DecidableWP.decideWP x post epost postDec epostDec
 
 instance : DecidableWP Id Prop EStack⟨⟩ where
-  decideWP x _ _ postDec _ := postDec x
+  decideWP x post epost postDec _ := by rw [Id.wp_apply_eq]; exact postDec x
 
 instance : DecidableWP Option Prop (Unit → Prop) where
-  decideWP x _ _ postDec epostDec :=
-    match x with
+  decideWP x post epost postDec epostDec := by
+    rw [Option.wp_apply_eq]
+    exact match x with
     | some a => postDec a
     | none => epostDec ()
 
 instance : DecidableWP (Except ε) Prop (ε → Prop) where
-  decideWP x _ _ postDec epostDec :=
-    match x with
+  decideWP x post epost postDec epostDec := by
+    rw [Except.wp_apply_eq]
+    exact match x with
     | .ok a => postDec a
     | .error e => epostDec e
 
@@ -69,23 +71,26 @@ instance {m : Type u → Type v} {S : Type u}
     [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     [DecidableAssertion Pred] [DecidableAssertion EPred] [DecidableWP m Pred EPred] :
     DecidableWP (StateT S m) (S → Pred) EPred where
-  decideWP x post epost postDec epostDec := fun s =>
-    decideWP (x.run s) (fun (a, s') => post a s') epost
+  decideWP x post epost postDec epostDec := fun s => by
+    rw [StateT.wp_apply_eq]
+    exact decideWP (x.run s) (fun (a, s') => post a s') epost
       (fun (a, s') => postDec a s') epostDec
 
 instance {m : Type u → Type v} {R : Type u}
     [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     [DecidableAssertion Pred] [DecidableAssertion EPred] [DecidableWP m Pred EPred] :
     DecidableWP (ReaderT R m) (R → Pred) EPred where
-  decideWP x post epost postDec epostDec := fun r =>
-    decideWP (x.run r) (fun a => post a r) epost (fun a => postDec a r) epostDec
+  decideWP x post epost postDec epostDec := fun r => by
+    rw [ReaderT.wp_apply_eq]
+    exact decideWP (x.run r) (fun a => post a r) epost (fun a => postDec a r) epostDec
 
 instance {m : Type u → Type v} {ε : Type u}
     [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     [DecidableAssertion Pred] [DecidableAssertion EPred] [DecidableWP m Pred EPred] :
     DecidableWP (ExceptT ε m) Pred ((ε → Pred) × EPred) where
-  decideWP x post epost postDec epostDec :=
-    decideWP x.run (pushExcept post epost.fst) epost.snd
+  decideWP x post epost postDec epostDec := by
+    rw [ExceptT.wp_apply_eq]
+    exact decideWP x.run (pushExcept post epost.fst) epost.snd
       (fun r => match r with
         | .ok a => postDec a
         | .error e => epostDec.1 e) epostDec.2
@@ -94,15 +99,17 @@ instance {m : Type u → Type v} {Pred : Type u}
     [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     [DecidableAssertion Pred] [DecidableAssertion EPred] [DecidableWP m Pred EPred] :
     DecidableWP (OptionT m) Pred ((Unit → Pred) × EPred) where
-  decideWP x post epost postDec epostDec :=
-    decideWP x.run (pushOption post epost.fst) epost.snd
+  decideWP x post epost postDec epostDec := by
+    rw [OptionT.wp_apply_eq]
+    exact decideWP x.run (pushOption post epost.fst) epost.snd
       (fun r => match r with
         | some a => postDec a
         | none => epostDec.1 ()) epostDec.2
 
 instance : DecidableWP (EStateM ε S) (S → Prop) (ε → S → Prop) where
-  decideWP x post epost postDec epostDec := fun s =>
-    show Decidable (match x s with
+  decideWP x post epost postDec epostDec := fun s => by
+    rw [EStateM.wp_apply_eq]
+    exact show Decidable (match x s with
       | .ok a s' => post a s'
       | .error e s' => epost e s') from
     match x s with

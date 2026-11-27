@@ -160,7 +160,7 @@ theorem and_sub_one_even (k : Nat) (hk : 0 < k) : (2 * k) &&& (2 * k - 1) = 2 * 
 theorem popcountUpTo_and_sub_one (bnd x : Nat) (hx : 0 < x) (hbound : x < 2 ^ bnd) :
     popcountUpTo bnd x = popcountUpTo bnd (x &&& (x - 1)) + 1 := by
   induction x using Nat.strong_induction_on generalizing bnd with
-  | h x ih =>
+  | ind x ih =>
     have hbnd_pos : 0 < bnd := by
       by_contra h0
       have : bnd = 0 := by omega

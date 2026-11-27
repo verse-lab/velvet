@@ -351,11 +351,9 @@ prove_correct firstUniqChar by
     rename_i s
     rw [countGo.eq_def] at count_continuation
     simp [counted] at count_continuation
-    intro _
     simp [firstUniqueCharIndex, ← count_continuation]
   case search_ans =>
     rename_i s
-    intro _
     have hsearch := search_continuation searching.2
     rw [findFirstGo.eq_def] at hsearch
     have hcond : s[j]!.toNat < 128 ∧ counts[s[j]!.toNat]! = 1 := ⟨in_ascii2, uniq⟩

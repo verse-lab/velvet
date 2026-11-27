@@ -94,7 +94,6 @@ prove_correct containsDuplicate by
     rename_i nums
     exact outer_exit_postcondition nums found i outer_sound outer_prefix outer_done
   case inner_sound =>
-    intro _
     refine ⟨i, j, by omega, inner_scan.1, eq_elem⟩
 
 end Proof

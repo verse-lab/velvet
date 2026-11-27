@@ -95,10 +95,7 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
   | vis c f ih =>
       simp only [NonDetT.wp, NonDetT.run_vis]
       apply PartialOrder.rel_trans
-      · apply WP.wp_trans_monotone c
-        · exact PartialOrder.rel_refl
-        · intro b
-          exact ih b post
+      · exact WP.wp_monotone_post (fun b => ih b post)
       · exact WPMonad.bind_le_wp_bind c (fun b => (f b).run) post epost
   | @pickCont α τ p wf f ih =>
       simp only [NonDetT.wp, choice_demonic, NonDetT.run_pickCont]
@@ -121,10 +118,10 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
       apply join_le
       · apply iSup_le; intro inv
         apply iSup_le; intro stepPost
-        apply ofProp_meet_le_right; intro hdiv
-        apply ofProp_meet_le_right; intro hdone
-        apply ofProp_meet_le_right; intro hyield
-        apply ofProp_meet_le_left; intro hbody
+        apply CompleteLattice.meet_ofProp_le; intro hdiv
+        apply CompleteLattice.meet_ofProp_le; intro hdone
+        apply CompleteLattice.meet_ofProp_le; intro hyield
+        apply CompleteLattice.ofProp_meet_le; intro hbody
         rw [NonDetT.run_repeatCont]
         let inv' : β ⊕ β → Pred := fun
           | .inl b => inv b
@@ -138,19 +135,19 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
             apply Triple.intro
             apply PartialOrder.rel_trans (hbody b)
             apply PartialOrder.rel_trans (f_ih b (stepPost b))
-            apply WP.wp_consequence
+            apply WP.wp_monotone_post
             intro r
             cases r with
             | yield b' => exact hyield b b'
             | done b' => exact hdone b b'
         apply PartialOrder.rel_trans hloop.le_wp
         apply PartialOrder.rel_trans
-        · exact WP.wp_consequence _ _ _ epost (fun b => cont_ih b post)
+        · exact WP.wp_monotone_post (fun b => cont_ih b post)
         · exact WPMonad.bind_le_wp_bind _ _ post epost
       · apply iSup_le; intro inv
         apply iSup_le; intro measure
-        apply ofProp_meet_le_right; intro hdone
-        apply ofProp_meet_le_left; intro hbody
+        apply CompleteLattice.meet_ofProp_le; intro hdone
+        apply CompleteLattice.ofProp_meet_le; intro hbody
         rw [NonDetT.run_repeatCont]
         have hloop : Triple
             (Loop.forIn.loop (fun _ b => (f b).run) init)
@@ -162,7 +159,7 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
             (f_ih b _)
         apply PartialOrder.rel_trans hloop.le_wp
         apply PartialOrder.rel_trans
-        · apply WP.wp_consequence
+        · apply WP.wp_monotone_post
           intro b
           exact PartialOrder.rel_trans (hdone b) (cont_ih b post)
         · exact WPMonad.bind_le_wp_bind _ _ post epost
@@ -175,8 +172,9 @@ public theorem ExtractNonDet.extract_refines {α : Type u}
     {pre : Pred} {s : DemonicT m α} {post : α → Pred} {epost : EPred} :
     Triple s pre post epost → Triple s.run pre post epost := by
   intro tr
-  exact Triple.intro (PartialOrder.rel_trans tr.le_wp
-    (ExtractNonDet.extract_refines_wp s post epost))
+  have h := tr.le_wp
+  rw [NonDetT.wp_eq] at h
+  exact Triple.intro (PartialOrder.rel_trans h (ExtractNonDet.extract_refines_wp s post epost))
 
 end Soundness.DemonicChoice
 

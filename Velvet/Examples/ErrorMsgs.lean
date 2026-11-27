@@ -163,7 +163,11 @@ do
 
 /--
 error: No spec applicable to program Gadget.whileLoopPartial 0
-  (fun __u __s => if h_loop : __s < n✝ then pure (ForInStep.yield (__s + 1)) else pure (ForInStep.done __s))
+  (fun __u __s =>
+    if h_loop : __s < n✝ then
+      have i := __s + 1;
+      pure (ForInStep.yield i)
+    else pure (ForInStep.done __s))
   (fun i => ⌜⟪invariant1 : True⟫⌝)
   none in monad NoWPPartialMonad. Candidates were [SpecProof.global Loop.Spec.whileLoopPartial].
 -/
@@ -293,7 +297,7 @@ do
 /- A failing clause is reported on the clause, also when it is an equation or a conjunction. -/
 /--
 @ +3:20...31
-error: `finish` failed
+error: `finish` has failed
 -/
 #guard_msgs (positions := true, substring := true) in
 set_option velvet.verifyOnDefinition true in
@@ -304,7 +308,7 @@ do
 
 /--
 @ +3:21...35
-error: `finish` failed
+error: `finish` has failed
 -/
 #guard_msgs (positions := true, substring := true) in
 set_option velvet.verifyOnDefinition true in
@@ -315,7 +319,7 @@ do
 
 /--
 @ +3:16...33
-error: `finish` failed
+error: `finish` has failed
 -/
 #guard_msgs (positions := true, substring := true) in
 set_option velvet.verifyOnDefinition true in
@@ -331,7 +335,7 @@ do
 
 /--
 @ +0:20...31
-error: `finish` failed
+error: `finish` has failed
 -/
 #guard_msgs (positions := true, substring := true) in
 prove_correct badEqClauseProof by
@@ -340,23 +344,7 @@ prove_correct badEqClauseProof by
 /- Partial correctness loop in `Option` with `signals False` fails intrinsic verification.
    The while loop without a decreasing measure allows divergence (`divergence_post Option` is `True`),
    which contradicts the contract's promise that failure/divergence never happens (`signals False`). -/
-/--
-error: `finish` failed
-case signals1
-n✝ : Nat
-requires1 : True
-b✝ : Nat
-i_le : b✝ ≤ n✝
-⊢ False
-[grind] Goal diagnostics
-  [facts] Asserted facts
-    [prop] b✝ ≤ n✝
-  [eqc] True propositions
-    [prop] b✝ ≤ n✝
-  [cutsat] Assignment satisfying linear constraints
-    [assign] n✝ := 0
-    [assign] b✝ := 0
--/
+/-- error: `finish` has failed, use `+verbose` to obtain diagnostic information -/
 #guard_msgs in
 set_option velvet.semantics.termination "partial" in
 set_option velvet.verifyOnDefinition true in

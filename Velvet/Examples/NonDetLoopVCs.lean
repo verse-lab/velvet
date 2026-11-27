@@ -157,10 +157,6 @@ example : pollUntilReady.spec_triple := by
   unfold pollUntilReady.spec_triple
   velvet_vcgen [pollUntilReady]
   case counted =>
-    show
-      false = true → 1 ≤ 0
-    grind
-  case counted =>
     rename_i i
     show
       i.val = true → 1 ≤ polls + 1
@@ -193,10 +189,6 @@ example : sampleAtLeastReturn.spec_triple := by
     rename_i i
     show
       t ≤ i.val
-    grind
-  case accepted =>
-    show
-      t ≤ t
     grind
 
 set_option velvet.semantics.termination "partial" in

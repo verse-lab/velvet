@@ -159,7 +159,7 @@ public theorem triple_monadLift_option_exceptTString
       post
       epost := by
   apply Triple.intro
-  cases x <;> exact PartialOrder.rel_refl
+  cases x <;> simp [ExceptT.wp_apply_eq, Option.wp_apply_eq, MonadLift.monadLift, ExceptT.run_mk]
 
 -- Program A: stateful wrapper around B across the custom lift. Same shape as
 -- `outerBump`, now over `StateT Nat (ExceptT String Option)`; the `signals`

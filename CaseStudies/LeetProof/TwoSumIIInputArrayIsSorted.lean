@@ -186,13 +186,11 @@ prove_correct twoSum by
     omega
   case witness_in_window =>
     rename_i numbers target
-    intro _
     exact initial_witness_in_window numbers target valid
   case matches_unique_pair =>
     rename_i numbers target
     exact exit_satisfies_postcondition numbers target valid l r found ansL ansR found_witness witness_in_window done
   case found_witness =>
-    intro _
     exact ⟨scanning.1, r_lt_size, sum_eq⟩
   case witness_in_window =>
     rename_i numbers target

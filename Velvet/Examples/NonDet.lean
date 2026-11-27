@@ -124,7 +124,6 @@ prove_correct pickBranch by
   case branch_true => grind
   case branch_false => grind
   case branch_true => grind
-  case branch_false => grind
 
 example : (pickBranch true 5).run = some 16 := by native_decide
 example : (pickBranch false 5).run = some 0 := by native_decide

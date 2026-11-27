@@ -17,10 +17,6 @@ set_option maxHeartbeats 10000000
 theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_triple := by
   unfold isGreaterInlineAnnotations.spec_triple
   velvet_vcgen [isGreaterInlineAnnotations]
-  case idx_nonneg =>
-    show
-      0 ≤ 0
-    grind
   case idx_bounded =>
     rename_i n a
     show
@@ -29,7 +25,7 @@ theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_tr
   case ok_iff_prefix =>
     rename_i n a
     show
-      true = true ↔ ∀ (j : Nat), j < 0 → a[j]! < n
+      True ↔ ∀ (j : Nat), j < 0 → a[j]! < n
     grind
   case postcond =>
     rename_i n a
@@ -72,7 +68,7 @@ theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_tr
   case ok_iff_prefix =>
     rename_i n a
     show
-      false = true ↔ ∀ (j : Nat), j < i + 1 → a[j]! < n
+      False ↔ ∀ (j : Nat), j < i + 1 → a[j]! < n
     grind
   case idx_nonneg =>
     show
@@ -109,10 +105,6 @@ theorem sumDoubleRange_explicit : sumDoubleRange.spec_triple := by
 theorem boundedRangeValues_explicit : boundedRangeValues.spec_triple := by
   unfold boundedRangeValues.spec_triple
   velvet_vcgen [boundedRangeValues]
-  case last_nonnegative =>
-    show
-      0 ≤ 0
-    grind
   case result_nonnegative =>
     show
       0 ≤ last
@@ -158,10 +150,6 @@ theorem twoVar_explicit : twoVar.spec_triple := by
 theorem sumList_explicit : sumList.spec_triple := by
   unfold sumList.spec_triple
   velvet_vcgen [sumList]
-  case s_nonneg =>
-    show
-      0 ≤ 0
-    grind
   case sum_nonneg =>
     show
       0 ≤ s
@@ -174,10 +162,6 @@ theorem sumList_explicit : sumList.spec_triple := by
 theorem memberElementBound_explicit : memberElementBound.spec_triple := by
   unfold memberElementBound.spec_triple
   velvet_vcgen [memberElementBound]
-  case nonneg =>
-    show
-      0 ≤ 0
-    grind
   case sum_nonneg =>
     show
       0 ≤ s
@@ -256,10 +240,6 @@ theorem partialCountNoMeasure_explicit : partialCountNoMeasure.spec_triple := by
 theorem partialTick_explicit : partialTick.spec_triple := by
   unfold partialTick.spec_triple
   velvet_vcgen [partialTick]
-  case i_nonneg =>
-    show
-      0 ≤ 0
-    grind
   case i_nonneg =>
     show
       0 ≤ i + 1

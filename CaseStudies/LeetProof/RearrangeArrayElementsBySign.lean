@@ -260,7 +260,7 @@ theorem interleaveGo_acc (pos neg : Array Int) (i n : Nat) (acc : Array Int) :
     (interleaveGo pos neg i n acc).toList =
       acc.toList ++ (interleaveGo pos neg i n #[]).toList := by
   induction h_rem : n - i using Nat.strong_induction_on generalizing i acc with
-  | h m ih =>
+  | ind m ih =>
       rw [interleaveGo.eq_def]
       by_cases hi : i < n
       · simp only [hi, ↓reduceIte]
@@ -283,7 +283,7 @@ theorem interleaveGo_zero_toList (pos neg : Array Int) (n : Nat)
         interleaveLists ((pos.toList.take n).drop i) ((neg.toList.take n).drop i) := by
     intro i hi_le
     induction h_rem : n - i using Nat.strong_induction_on generalizing i with
-    | h m ih =>
+    | ind m ih =>
         rw [interleaveGo.eq_def]
         by_cases hi : i < n
         · simp only [hi, ↓reduceIte]
@@ -328,7 +328,7 @@ theorem collectGo_toList (nums : Array Int) (hnz : allNonZero nums) (i : Nat) (p
     (collectGo nums i pos neg).1.toList = pos.toList ++ (nums.toList.drop i).filter isPosB ∧
     (collectGo nums i pos neg).2.toList = neg.toList ++ (nums.toList.drop i).filter isNegB := by
   induction h_rem : nums.size - i using Nat.strong_induction_on generalizing i pos neg with
-  | h n ih =>
+  | ind n ih =>
       rw [collectGo.eq_def]
       by_cases hi : i < nums.size
       · have hdrop : nums.toList.drop i = nums[i]! :: nums.toList.drop (i + 1) := by

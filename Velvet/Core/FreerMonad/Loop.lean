@@ -33,16 +33,17 @@ theorem whileLoopPartial_core
     Triple m (forIn PartialLoop.mk init f) (inv init) exit einv := by
   letI := wpMonadInst (m := m) (e := e) (div_post := div_post) (div_pre := div_pre)
   refine ⟨?_⟩
-  change inv init ⊑ FreerMonad.wp (m := m) (.iter init (f ()) .ret) exit einv
+  change inv init ⊑ Std.WP.wp (self := wpInst (m := m)) (FreerMonad.iter init (f ()) .ret) exit einv
+  rw [wp_eq]
   simp only [FreerMonad.wp]
   apply le_join_of_le_left
   apply le_iSup_of_le inv
   apply le_iSup_of_le (fun _ => stepPost inv exit)
   refine le_meet _ _ _ (le_meet _ _ _ (le_meet _ _ _ (le_meet _ _ _ ?_ PartialOrder.rel_refl) ?_) ?_) ?_
-  · exact le_ofProp _ _ fun b => (step b).le_wp
-  · exact le_ofProp _ _ fun _ _ => PartialOrder.rel_refl
-  · exact le_ofProp _ _ fun _ _ => PartialOrder.rel_refl
-  · exact le_ofProp _ _ hdiv
+  · exact CompleteLattice.le_ofProp _ _ fun b => by rw [← wp_eq]; exact (step b).le_wp
+  · exact CompleteLattice.le_ofProp _ _ fun _ _ => PartialOrder.rel_refl
+  · exact CompleteLattice.le_ofProp _ _ fun _ _ => PartialOrder.rel_refl
+  · exact CompleteLattice.le_ofProp _ _ hdiv
 
 /-- Total-correctness rule for `iter`: every iteration re-establishes `inv` and decreases
 `measure`, and every exit establishes `exit`. -/
@@ -54,15 +55,17 @@ theorem whileLoopTotal_core
     Triple m (forIn Lean.Loop.mk init f) (inv init) exit einv := by
   letI := wpMonadInst (m := m) (e := e) (div_post := div_post) (div_pre := div_pre)
   refine ⟨?_⟩
-  change inv init ⊑ FreerMonad.wp (m := m) (.iter init (f ()) .ret) exit einv
+  change inv init ⊑ Std.WP.wp (self := wpInst (m := m)) (FreerMonad.iter init (f ()) .ret) exit einv
+  rw [wp_eq]
   simp only [FreerMonad.wp]
   apply le_join_of_le_right
   apply le_iSup_of_le (fun | .yield b => inv b | .done b => exit b)
   apply le_iSup_of_le (fun b => (measure b).value)
   refine le_meet _ _ _ (le_meet _ _ _ ?_ PartialOrder.rel_refl)
-    (le_ofProp _ _ fun _ => PartialOrder.rel_refl)
-  refine le_ofProp _ _ fun b => PartialOrder.rel_trans (step b).le_wp ?_
-  apply WP.wp_consequence
+    (CompleteLattice.le_ofProp _ _ fun _ => PartialOrder.rel_refl)
+  refine CompleteLattice.le_ofProp _ _ fun b => PartialOrder.rel_trans (step b).le_wp ?_
+  rw [← wp_eq]
+  apply WP.wp_monotone_post
   intro r
   cases r with
   | done b' => exact PartialOrder.rel_refl

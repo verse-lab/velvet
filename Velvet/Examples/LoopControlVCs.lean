@@ -75,10 +75,6 @@ example : countToTen.spec_triple := by
     show
       0 + a = a
     grind
-  case below =>
-    show
-      0 < 10
-    grind
   case res_min =>
     show
       x + 1 = min a 10
@@ -214,7 +210,7 @@ example : searchArray.spec_triple := by
     grind
   case found_iff =>
     show
-      true = true ↔ ∃ j, j < a.size ∧ a[j]! = target
+      True ↔ ∃ j, j < a.size ∧ a[j]! = target
     grind
   case i_le =>
     show
@@ -238,7 +234,7 @@ example : searchArray.spec_triple := by
     grind
   case found_iff =>
     show
-      false = true ↔ ∃ j, j < a.size ∧ a[j]! = target
+      False ↔ ∃ j, j < a.size ∧ a[j]! = target
     grind
 
 example : nestedDoReturn.spec_triple := by
@@ -265,18 +261,6 @@ example : nestedDoReturn.spec_triple := by
     show
       i = xs.size ∨ i < xs.size ∧ xs[i]! = 0
     grind
-  case termination =>
-    show
-      xs.size - (i + 1) < xs.size - i
-    grind
-  case bound =>
-    show
-      i + 1 ≤ xs.size
-    grind
-  case res_cases =>
-    show
-      xs.size = xs.size ∨ xs.size < xs.size ∧ xs[xs.size]! = 0
-    grind
 
 example : seqLoops.spec_triple := by
   unfold seqLoops.spec_triple
@@ -288,7 +272,7 @@ example : seqLoops.spec_triple := by
     grind
   case b2 =>
     show
-      0 ≤ n ∧ 0 ≤ 0
+      0 ≤ n
     grind
   case res_le =>
     show
@@ -316,7 +300,7 @@ example : seqLoops.spec_triple := by
     grind
   case b2 =>
     show
-      0 ≤ n ∧ 0 ≤ 0
+      0 ≤ n
     grind
   case res_le =>
     show
@@ -399,10 +383,6 @@ example : sumPositives.spec_triple := by
   velvet_vcgen [sumPositives]
   case s_nonneg =>
     show
-      0 ≤ 0
-    grind
-  case s_nonneg =>
-    show
       0 ≤ s
     grind
   case s_nonneg =>
@@ -434,10 +414,6 @@ example : forReturn.spec_triple := by
     show
       seen ≤ xs.length
     grind
-  case res_cases =>
-    show
-      0 = 0 ∨ 5 < 0
-    grind
 
 example : containsZero.spec_triple := by
   unfold containsZero.spec_triple
@@ -453,7 +429,7 @@ example : containsZero.spec_triple := by
     grind
   case found_iff =>
     show
-      true = true ↔ 0 ∈ xs
+      True ↔ 0 ∈ xs
     grind
   case none_yet =>
     show
@@ -461,7 +437,7 @@ example : containsZero.spec_triple := by
     grind
   case found_iff =>
     show
-      true = true ↔ 0 ∈ xs
+      True ↔ 0 ∈ xs
     grind
   case all_checked =>
     show
@@ -469,7 +445,7 @@ example : containsZero.spec_triple := by
     grind
   case found_iff =>
     show
-      false = true ↔ 0 ∈ xs
+      False ↔ 0 ∈ xs
     grind
 
 example : forDoneReturn.spec_triple := by
@@ -510,18 +486,9 @@ example : forPlainReturn.spec_triple := by
   intro xs
   velvet_vcgen [forPlainReturn]
   case res_cases =>
-    show
-      0 = 0 ∨ 5 < 0
-    grind
-  case res_cases =>
     rename_i a
     show
       x = 0 ∨ 5 < x
-    grind
-  case res_cases =>
-    rename_i a
-    show
-      0 = 0 ∨ 5 < 0
     grind
 
 example : forPlainBreak.spec_triple := by
@@ -529,14 +496,6 @@ example : forPlainBreak.spec_triple := by
   intro xs
   velvet_vcgen [forPlainBreak]
   case res_cases =>
-    show
-      0 = 0 ∨ 5 < 0
-    grind
-  case res_cases =>
-    show
-      0 = 0 ∨ 5 < 0
-    grind
-  case res_cases =>
     rename_i b
     show
       x = 0 ∨ 5 < x
@@ -544,17 +503,7 @@ example : forPlainBreak.spec_triple := by
   case res_cases =>
     rename_i b
     show
-      0 = 0 ∨ 5 < 0
-    grind
-  case res_cases =>
-    rename_i b
-    show
       b = 0 ∨ 5 < b
-    grind
-  case res_cases =>
-    rename_i b
-    show
-      0 = 0 ∨ 5 < 0
     grind
 
 end Velvet.Examples.LoopControl

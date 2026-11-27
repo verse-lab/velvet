@@ -1015,7 +1015,6 @@ prove_correct insertInterval by
     simpa using hcov2
   case inserted_pending =>
     rename_i intervals newStart newEnd
-    intro _
     apply witness_survives_push (result.push (curStart, curEnd)) intervals[i]!
       (curStart, curEnd)
     exact ⟨result.size, by simp, getElem!_push_eq' result (curStart, curEnd)⟩

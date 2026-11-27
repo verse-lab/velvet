@@ -65,7 +65,7 @@ public theorem assertGadgetSpec {m : Type u → Type v} {Pred EPred : Type u}
   simpa [_root_.assertGadget] using
     (Triple.pure (m := m)
       (pre := assertion ⊓ (assertion ⇨ post ⟨⟩))
-      (post := post) (epost := epost) (a := ⟨⟩)
+      (post := post) (eposts := epost) (a := ⟨⟩)
       (h := meet_himp_le))
 
 end Specs

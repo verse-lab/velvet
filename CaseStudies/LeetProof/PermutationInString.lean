@@ -606,7 +606,7 @@ prove_correct checkInclusion by
       _ = zeroCount diff := prefixZeroCount_size diff
   case slide_not_found =>
     rename_i s1 s2
-    intro _ p hp hperm
+    intro p hp hperm
     have hi : i = s1.size := by omega
     have hj : j = unicodeSize := by omega
     have hp0 : p = 0 := by omega
@@ -681,7 +681,6 @@ prove_correct checkInclusion by
     rename_i s1 s2 diff0 zeros0
     subst right
     have hleft : left < s2.size := by omega
-    intro _
     let d1 := diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)
     let d2 := d1.set! s2[left + s1.size]!.toNat (d1[s2[left + s1.size]!.toNat]! - 1)
     let newZeros := adjustZeroCount

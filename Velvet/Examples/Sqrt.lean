@@ -67,6 +67,21 @@ prove_correct sqrt_total by
       have := loop_cond
       omega
   case by_x => rename_i x; have hb : i ≤ x := le_of_mul_self_le loop_cond; omega
+  case below =>
+    rename_i x
+    intro j hj
+    by_cases hlt : j < i
+    · exact below j hlt
+    · have : j = i := by omega
+      subst this; exact loop_cond
+  case sqrt_max1 =>
+    rename_i x
+    intro j hj
+    by_cases hi : i = 0
+    · subst hi
+      have : j = 0 := by omega
+      subst this; omega
+    · exact below j (by omega)
 
 set_option velvet.semantics.termination "total" in
 method cbrt (x : Nat)
@@ -104,6 +119,21 @@ prove_correct cbrt by
       have := loop_cond
       omega
   case by_x => rename_i x; have hb : i ≤ x := le_of_mul_self_cube_le loop_cond; omega
+  case below =>
+    rename_i x
+    intro j hj
+    by_cases hlt : j < i
+    · exact below j hlt
+    · have : j = i := by omega
+      subst this; exact loop_cond
+  case cbrt_max1 =>
+    rename_i x
+    intro j hj
+    by_cases hi : i = 0
+    · subst hi
+      have : j = 0 := by omega
+      subst this; omega
+    · exact below j (by omega)
 
 set_option velvet.semantics.termination "total" in
 method sqrt_bn (x : Nat) (bnd : Nat)

@@ -1,15 +1,23 @@
 --- a/Lean/Elab/Tactic/VCGen/Solve.lean
 +++ b/Velvet/Core/VCGen/Solve.lean
-@@ -10,6 +10,8 @@
- public import Lean.Elab.Tactic.VCGen.RuleCache
+@@ -11,19 +11,26 @@
  public import Lean.Elab.Tactic.VCGen.Entails
+ public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Lean.Elab.Tactic.VCGen.BinderName
 +public import Velvet.Core.VCGen.Util
 +public import Velvet.Core.VCGen.HypNaming
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
++public import Lean.Meta.Sym.Simp.Rewrite
  import Lean.Meta.Sym.InferType
-@@ -21,8 +23,9 @@
+ import Lean.Meta.Sym.LitValues
+ import Lean.Meta.Sym.InstantiateMVarsS
++import Lean.Meta.Sym.AbstractS
++import Lean.Meta.Sym.MaxFVar
++import Init.Sym.Lemmas
+ 
+ open Lean Meta Elab Tactic Sym Sym.Internal
+ open Lean.Elab.Tactic.VCGen.SpecAttr
  open Lean.Elab.Tactic.VCGen
  open Std.WP Lean.Order
  
@@ -20,80 +28,123 @@
  /-!
  The main `solve` step. Runs once per worklist iteration and either fully
  decomposes the current goal into subgoals, or reports why no further
-@@ -63,17 +66,39 @@
-   unless target.isMData do return none
-   return some (← goal.replaceTargetDefEqFast target.consumeMData)
- 
--/-- Split `∀ p : Nat × Nat, P p` into `∀ a b, P (a, b)`. -/
--private def splitProdBinder (goal : MVarId) (target : Expr) : VCGenM MVarId :=
-+/-- Whether a binder ranges over a loop state, which the `do` elaborator packs as nested pairs,
-+with `PUnit` for an empty state. -/
-+private def isStateType (dom : Expr) : Bool :=
-+  dom.isAppOf ``Prod || dom.isConstOf ``PUnit || dom.isConstOf ``Unit
-+
-+/-- The number of binders before the first one over a loop state. -/
-+private def numBindersBeforeState : Expr → Nat
-+  | .forallE _ d b _ => if isStateType d then 0 else numBindersBeforeState b + 1
-+  | .letE _ _ _ b _ => numBindersBeforeState b + 1
-+  | _ => 0
-+
-+/-- Take apart a binder over a loop state, by eta for its structure: `∀ p : Nat × Nat, P p`
-+becomes `∀ a b, P (a, b)`, and `∀ u : PUnit, P u` becomes `P ()`, so an empty state leaves no
-+hypothesis. -/
-+private def splitStateBinder (goal : MVarId) (target : Expr) : VCGenM MVarId :=
-   goal.withContext do
-   let .forallE _ dom body _ := target | return goal
-   let dom ← instantiateMVarsIfMVarAppS dom
-+  let unit? ← match dom with
-+    | .const ``PUnit [u] => some <$> mkConstS ``PUnit.unit [u]
-+    | .const ``Unit [] => some <$> mkConstS ``Unit.unit
-+    | _ => pure none
-+  if let some unit := unit? then
-+    let g ← liftMetaM <| mkFreshExprSyntheticOpaqueMVar (← shareCommon (body.instantiate1 unit))
-+    -- `P u` and `P ()` agree for every `u : PUnit`, by eta for structures.
-+    goal.assign (.lam `u dom g .default)
-+    return g.mvarId!
-   let_expr c@Prod α β := dom | return goal
-   let us := c.constLevels!
--  let mk ← mkAppNS (← mkConstS ``Prod.mk us) #[α, β, .bvar 1, .bvar 0]
-+  let mk ← mkAppNS (← mkConstS ``Prod.mk us) #[α, β, ← mkBVarS 1, ← mkBVarS 0]
-   let newTarget := Expr.forallE `a α (.forallE `b β (body.instantiate1 mk) .default) .default
-   let g ← liftMetaM <| mkFreshExprSyntheticOpaqueMVar (← shareCommon newTarget)
--  let motive := Expr.lam `p dom body .default
-+  let motive ← mkLambdaS `p .default dom body
-   let prodForall ← mkAppNS (← mkConstS ``Prod.forall us) #[α, β, motive]
-   goal.assign <| mkApp4 (.const ``Iff.mpr []) target newTarget prodForall g
-   return g.mvarId!
-@@ -87,8 +112,8 @@
-     | .noProgress => pure oldGoal
-   let mut target ← goal.getType
-   while target.isForall do
--    let n := numBindersToIntro target
--    let goal' ← if n == 0 then splitProdBinder goal target else introsHygienicN goal n
-+    let n := numBindersBeforeState target
-+    let goal' ← if n == 0 then splitStateBinder goal target else introsHygienicN goal n
-     if goal' == goal then break
-     goal := goal'
-     target ← goal.getType
-@@ -205,6 +230,16 @@
+@@ -218,21 +225,129 @@
    let .goals [g] ← (← read).backwardRules.meetTop.applyChecked goal
      | throwError "Failed to cancel the `⊓ ⊤` precondition of {goal}"
    return some g
 +
 +
-+-- This is basically introPre from Stdlib (in VCGen/Entails.lean) but the only difference is that we call our own introsHygienic
-+private def introPre' (rule : BackwardRule) (goal : MVarId) : VCGenM (MVarId × FVarId) := do
++/-- Decide whether `substEqHyp?` can substitute the equation `eqn` in the goal `eqn → G`.
++
++Consider this goal:
++```
++s  : Nat
++hs : 0 < s
++i  : Fin s
++⊢ s = 41 → P s
++```
++Here `eqn` is `s = 41` and `G` is `P s`. The result is `some (s, 41, P #0, false)`: the variable,
++its value, `G` with `s` abstracted to `#0`, and whether `s = 41` is unused after the substitution.
++`substEqHyp?` then uses `fun y => P y` as the motive and continues with `s = 41 → P 41`. The types of
++`hs` and `i` mention `s`, so `s = 41` stays a hypothesis. Without `hs` and `i`, the equation is
++unused, and `substEqHyp?` continues with `P 41`.
++
++The result is `none` in these variations of the goal:
++* `G` is `P 0`. `s` does not occur in `G`, so there is nothing to substitute.
++* `eqn` is `s = s + 1`. `s` occurs in its own value.
++* `G` is `Q s i`. The motive `fun y => Q y i` is ill-typed, because `i : Fin s` mentions `s`. `G`
++  can mention `s`, but not a local whose type mentions `s`. Thus `G := P s` is fine although the type
++  of `hs` mentions `s`.
++* `s` is a `let` variable. -/
++private def eqSubstCandidate? (eqn G : Expr) : VCGenM (Option (Expr × Expr × Expr × Bool)) := do
++  let eqn ← instantiateMVarsS eqn
++  let_expr Eq _ x t := eqn | return none
++  let .fvar fvarId := x | return none
++  let lctx ← getLCtx
++  let some decl := lctx.find? fvarId | return none
++  if decl.isLet || t.containsFVar fvarId then return none
++  -- The `maxFVar` entries of `G` let `abstractFVarsRange` skip the subterms without `x`.
++  let some maxFVarId ← getMaxFVar? G | return none
++  if (← maxFVarId.getDecl).index < decl.index then return none
++  -- `valueDep`: a `let` value mentions `x`, so `x = t` keeps information about that `let`.
++  let (deps, valueDep) := lctx.foldl (start := decl.index + 1) (init := (#[], false))
++    fun (acc, valueDep) d =>
++      (if d.type.containsFVar fvarId then acc.push d.toExpr else acc,
++       valueDep || d.value?.any (·.containsFVar fvarId))
++  -- The first `x` makes `xs[0]` the minimal variable, as `abstractFVarsRange` requires. The last
++  -- `x` maps `x` to `#0`. Each local in `deps` maps to an index of at least `1`, so
++  -- `looseBVarRange == 1` holds iff `G` mentions no local whose type mentions `x`.
++  let xs := (#[x] ++ deps).push x
++  let body ← abstractFVarsRange G 0 xs
++  unless body.looseBVarRange == 1 do return none
++  return some (x, t, body, deps.isEmpty && !valueDep)
+ 
++/-- Whether the conjunction `φ` has a conjunct that `eqSubstCandidate?` accepts for `G`. -/
++private partial def hasSubstConjunct (φ G : Expr) : VCGenM Bool := do
++  match_expr φ with
++  | And a b => hasSubstConjunct a G <||> hasSubstConjunct b G
++  | _ => return (← eqSubstCandidate? φ G).isSome
++
++/-- Curry the hypothesis `a ∧ b` of the goal `a ∧ b → G` into `a → b → G` when a conjunct is an
++equation that `substEqHyp?` substitutes. -/
++private def splitConjHyp? (goal : MVarId) (target : Expr) (nm : Name) (φ G : Expr) :
++    VCGenM (Option MVarId) := do
++  let_expr And a b := φ | return none
++  unless ← hasSubstConjunct φ G do return none
++  let newTarget ← mkForallS nm .default a (← mkForallS nm .default b G)
++  let k ← liftMetaM <| mkFreshExprSyntheticOpaqueMVar newTarget
++  goal.assign (mkApp4 (mkConst ``Iff.mpr) target newTarget (mkApp3 (mkConst ``and_imp) a b G) k)
++  return some k.mvarId!
++
++/-- Substitute `t` for `x` in `G` in the goal `x = t → G`, leaving `x = t → G[t/x]`. When the
++equation is unused after the substitution, leave `G[t/x]`. `x` stays in the local context. Returns
++the new goal and whether it keeps the hypothesis `x = t`. -/
++private def substEqHyp? (goal : MVarId) (nm : Name) (eqn G : Expr) : VCGenM (Option (MVarId × Bool)) := do
++  let some (x, t, body, unused) ← eqSubstCandidate? eqn G | return none
++  let α ← Sym.inferType x
++  let u ← Sym.getLevel α
++  let motive ← mkLambdaS (← x.fvarId!.getUserName) .default α body
++  let G' ← instantiateRevBetaS body #[t]
++  let (k, kPrf) ← if unused then
++      let k ← shareCommon (← liftMetaM <| mkFreshExprSyntheticOpaqueMVar G')
++      pure (k, ← mkLambdaS nm .default eqn k)
++    else
++      let k ← liftMetaM <| mkFreshExprSyntheticOpaqueMVar (← mkForallS nm .default eqn G')
++      pure (k, k)
++  goal.assign (mkApp5 (mkConst ``Lean.Sym.imp_subst [u]) α x t motive kPrf)
++  trace[Elab.Tactic.Do.vcgen] "subst: {x} := {t}"
++  return some (k.mvarId!, !unused)
++
++-- A copy of upstream `introPre` (with its helpers above), calling Velvet's `introsHygienicN`.
++private def introPre' (rule : BackwardRule) (goal : MVarId) : VCGenM (MVarId × Option FVarId) := do
 +  let .goals [goal] ← rule.applyChecked goal
 +    | throwError "Failed to apply precondition intro rule to {goal}"
-+  let goal ← introsHygienic goal
-+  let some decl := (← goal.withContext getLCtx).lastDecl
-+    | throwError "Failed to intro the lifted precondition of {goal}"
-+  return (goal, decl.fvarId)
- 
++  let mut goal := goal
++  let mut pending := 1
++  let mut last? : Option FVarId := none
++  while pending > 0 do
++    let target ← goal.getType
++    let .forallE nm φ G _ := target
++      | throwError "Failed to intro the lifted precondition of {goal}"
++    unless G.hasLooseBVars do
++      if let some g ← goal.withContext (splitConjHyp? goal target nm φ G) then
++        goal := g
++        pending := pending + 1
++        continue
++      if let some (g, keep) ← goal.withContext (substEqHyp? goal nm φ G) then
++        goal := g
++        unless keep do
++          pending := pending - 1
++          continue
++    goal ← introsHygienicN goal 1
++    last? := (← goal.withContext getLCtx).lastDecl.map (·.fvarId)
++    pending := pending - 1
++  return (goal, last?)
++
  /-- Strategy 5: lift an embedded pure precondition `⌜φ⌝` into the local context, leaving `⊤`
  as the residual precondition. Runs before state-argument introduction, which would otherwise
-@@ -212,14 +247,14 @@
- private def ofPropPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × FVarId)) := do
+ leave `⌜φ⌝` applied to the introduced arguments. Returns the new goal and the hypothesis, if any. -/
+ def ofPropPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
    let_expr CompleteLattice.ofProp _l _inst φ := pre | return none
    if φ.isTrue then return none
 -  return some (← introPre (← read).backwardRules.ofPropPreIntro goal)
@@ -101,7 +152,7 @@
  
  /-- Strategy 5: lift the pure `φ` of a `⌜φ⌝ ⊓ P` precondition into the local context, leaving
  `P ⊑ rhs`. -/
- private def ofPropMeetPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × FVarId)) := do
+ def ofPropMeetPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
    let_expr Lean.Order.meet _l _inst lhs _rest := pre | return none
    let_expr CompleteLattice.ofProp _l' _inst' _φ := lhs | return none
 -  return some (← introPre (← read).backwardRules.ofPropMeetPreIntro goal)
@@ -109,8 +160,8 @@
  
  /-- Strategy 5: eliminate an `iSup` precondition via `iSup_le`, leaving the pointwise entailment
  `∀ i, P i ⊑ rhs` for `∀`-introduction. -/
-@@ -235,7 +270,7 @@
- private def barePreIntro? (goal : MVarId) (α pre : Expr) : VCGenM (Option (MVarId × FVarId)) := do
+@@ -248,7 +363,7 @@
+ def barePreIntro? (goal : MVarId) (α pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
    unless α.isProp do return none
    if pre.isAppOf ``Lean.Order.top then return none
 -  return some (← introPre (← read).backwardRules.propPreIntro goal)
@@ -118,20 +169,18 @@
  
  /-- Strategy 7: replace a `True` precondition by `⊤` via `true_le_of_top_le`, or reduce a lifted
  `⊤ s₁ … sₙ` precondition (the bare top applied to the state arguments introduced by
-@@ -250,6 +285,30 @@
+@@ -263,6 +378,28 @@
    if let some g ← reduceTopAppliedPre? goal target pre then
      return some [g]
    return none
 +
-+/-- Selectively normalize the precondition operand of `pre ⊑ rhs`: simplify generated concrete
-+control flow over loop state tuples (e.g. `(a, b).fst ↦ a`, `match (a, b) with …`), and peel
-+applied pure embeddings one state argument at a time (`(⌜p⌝ : σ₂ → Prop) s₂ ↦ ⌜p⌝`) so the bare
-+`⌜p⌝` reaches `ofPropPreIntro?` on a later worklist iteration and is lifted as the plain `p`. Each step's equality proof is
-+transported through the entailment with `congrArg`/`replaceTargetEq` (not defEq — `ofProp_apply` is
-+propositional), leaving the RHS and Grind state untouched. -/
++/-- Rewrite `(⌜p⌝ : σ → …) s` to `⌜p⌝` in the precondition of `pre ⊑ rhs`, so that the bare `⌜p⌝`
++reaches `ofPropPreIntro?` and is lifted as the plain `p`. The equation is propositional, so it is
++transported through the entailment with `congrArg`/`replaceTargetEq`. -/
 +private def reducePre? (goal : MVarId) (pre target : Expr) : VCGenM (Option MVarId) := do
-+  let .step pre' h .. ← Sym.simp pre (← mkGeneratedControlSimpMethods)
-+    | return none
++  let thms := ({} : Sym.Simp.Theorems).insert
++    (← Sym.Simp.mkTheoremFromDecl ``CompleteLattice.ofProp_apply)
++  let .step pre' h .. ← Sym.simp pre { post := thms.rewrite } | return none
 +  let args := target.getAppArgs
 +  let preIdx := args.size - 2
 +  let target' ← mkAppNS target.getAppFn (args.set! preIdx pre')
@@ -149,16 +198,28 @@
  
  /-- Phase 2: drive the precondition of `pre ⊑ rhs` toward `⊤`, lifting any pure content into the
  local context so a later spec application sees a `⊤` precondition. In order: cancel a redundant
-@@ -259,6 +318,8 @@
+@@ -272,6 +409,8 @@
  Returns the updated scope, recording any lifted hypothesis. -/
- private def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
+ def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
      VCGenM (Option (Scope × List MVarId)) := do
 +  if let some g ← reducePre? goal pre target then
 +    return some (scope, [g])
    if let some g ← stripMeetTopPre? goal pre then
      return some (scope, [g])
    if let some (g, h) ← ofPropPreIntro? goal pre then
-@@ -358,7 +419,7 @@
+@@ -349,7 +488,10 @@
+   let .letE name type val body nondep := info.prog.getAppFn | return none
+   let appArgs := info.prog.getAppRevArgs
+   let val ← reduceHead val
+-  if isDuplicable val then
++  -- Velvet substitutes a head `let`, keeping only the join points that `+jp` registers.
++  let isRegisteredJP := appArgs.isEmpty && (← read).useJP && Lean.Elab.Tactic.Do.isJP name &&
++    val.isLambda
++  if isDuplicable val || !isRegisteredJP then
+     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
+     let body' ← Sym.instantiateRevBetaS body #[val]
+     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
+@@ -406,7 +548,7 @@
      | .goal g' => simpGoals := simpGoals.push g'
      | .noProgress => simpGoals := simpGoals.push g
      | .closed => continue
@@ -166,12 +227,11 @@
 +  return some (← nameSplitBranchHyps splitInfo simpGoals.toList)
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
- private def wpFVarZeta? (goal : MVarId) (info : WPApp) :
-@@ -657,6 +718,5 @@
-     return ← stopOrErrorOnMissingSpec info.prog info.M #[]
+ def wpFVarZeta? (goal : MVarId) (info : WPApp) :
+@@ -698,5 +840,4 @@
  
    return .stop (.noProgress pre rhs)
--
  
+-
 -end Lean.Elab.Tactic.VCGen
 +end VCGen
