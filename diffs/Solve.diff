@@ -78,7 +78,7 @@
 +  let body ← abstractFVarsRange G 0 xs
 +  unless body.looseBVarRange == 1 do return none
 +  return some (x, t, body, deps.isEmpty && !valueDep)
- 
++
 +/-- Whether the conjunction `φ` has a conjunct that `eqSubstCandidate?` accepts for `G`. -/
 +private partial def hasSubstConjunct (φ G : Expr) : VCGenM Bool := do
 +  match_expr φ with
@@ -114,7 +114,7 @@
 +  goal.assign (mkApp5 (mkConst ``Lean.Sym.imp_subst [u]) α x t motive kPrf)
 +  trace[Elab.Tactic.Do.vcgen] "subst: {x} := {t}"
 +  return some (k.mvarId!, !unused)
-+
+ 
 +-- A copy of upstream `introPre` (with its helpers above), calling Velvet's `introsHygienicN`.
 +private def introPre' (rule : BackwardRule) (goal : MVarId) : VCGenM (MVarId × Option FVarId) := do
 +  let .goals [goal] ← rule.applyChecked goal
@@ -169,11 +169,10 @@
  
  /-- Strategy 7: replace a `True` precondition by `⊤` via `true_le_of_top_le`, or reduce a lifted
  `⊤ s₁ … sₙ` precondition (the bare top applied to the state arguments introduced by
-@@ -263,6 +378,28 @@
-   if let some g ← reduceTopAppliedPre? goal target pre then
+@@ -264,6 +379,28 @@
      return some [g]
    return none
-+
+ 
 +/-- Rewrite `(⌜p⌝ : σ → …) s` to `⌜p⌝` in the precondition of `pre ⊑ rhs`, so that the bare `⌜p⌝`
 +reaches `ofPropPreIntro?` and is lifted as the plain `p`. The equation is propositional, so it is
 +transported through the entailment with `congrArg`/`replaceTargetEq`. -/
@@ -195,9 +194,10 @@
 +  let targetEq ← mkAppS₆ (← mkConstS ``congrArg [uα, .succ .zero])
 +    α (← mkSortS .zero) pre pre' congrFn h
 +  return some (← goal.replaceTargetEq target' targetEq)
- 
++
  /-- Phase 2: drive the precondition of `pre ⊑ rhs` toward `⊤`, lifting any pure content into the
  local context so a later spec application sees a `⊤` precondition. In order: cancel a redundant
+ `⊓ ⊤`; lift an embedded `⌜φ⌝` (before state-argument introduction, which would otherwise leave
 @@ -272,6 +409,8 @@
  Returns the updated scope, recording any lifted hypothesis. -/
  def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
@@ -207,19 +207,7 @@
    if let some g ← stripMeetTopPre? goal pre then
      return some (scope, [g])
    if let some (g, h) ← ofPropPreIntro? goal pre then
-@@ -349,7 +488,10 @@
-   let .letE name type val body nondep := info.prog.getAppFn | return none
-   let appArgs := info.prog.getAppRevArgs
-   let val ← reduceHead val
--  if isDuplicable val then
-+  -- Velvet substitutes a head `let`, keeping only the join points that `+jp` registers.
-+  let isRegisteredJP := appArgs.isEmpty && (← read).useJP && Lean.Elab.Tactic.Do.isJP name &&
-+    val.isLambda
-+  if isDuplicable val || !isRegisteredJP then
-     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
-     let body' ← Sym.instantiateRevBetaS body #[val]
-     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
-@@ -406,7 +548,7 @@
+@@ -406,7 +545,7 @@
      | .goal g' => simpGoals := simpGoals.push g'
      | .noProgress => simpGoals := simpGoals.push g
      | .closed => continue
@@ -228,7 +216,7 @@
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
  def wpFVarZeta? (goal : MVarId) (info : WPApp) :
-@@ -698,5 +840,4 @@
+@@ -698,5 +837,4 @@
  
    return .stop (.noProgress pre rhs)
  

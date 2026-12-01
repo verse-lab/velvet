@@ -237,25 +237,28 @@ prove_correct numberOf1Bits by
       popcountUpTo_zero_val n.size
     omega
   case remaining =>
-    exact and_sub_one_lt x clearing
+    rename_i x₀ _
+    exact and_sub_one_lt x₀ clearing
   case x_le =>
-    exact (and_sub_one_le x).trans x_le
+    rename_i x₀ _
+    exact (and_sub_one_le x₀).trans x_le
   case cnt_plus_weight =>
-    rename_i n
-    have hbound : x < 2 ^ n.size := by
+    rename_i n x₀ cnt₀
+    have hbound : x₀ < 2 ^ n.size := by
       have : n < 2 ^ n.size := Nat.lt_size_self n
       omega
-    have hstep : popcountUpTo n.size x = popcountUpTo n.size (x &&& (x - 1)) + 1 :=
-      popcountUpTo_and_sub_one n.size x clearing hbound
+    have hstep : popcountUpTo n.size x₀ = popcountUpTo n.size (x₀ &&& (x₀ - 1)) + 1 :=
+      popcountUpTo_and_sub_one n.size x₀ clearing hbound
     unfold popcountUpTo at hstep
+    simp only [x]
     omega
   case cnt_le_size =>
-    rename_i n
-    have hbound : x < 2 ^ n.size := by
+    rename_i n x₀ cnt₀
+    have hbound : x₀ < 2 ^ n.size := by
       have : n < 2 ^ n.size := Nat.lt_size_self n
       omega
-    have hstep : popcountUpTo n.size x = popcountUpTo n.size (x &&& (x - 1)) + 1 :=
-      popcountUpTo_and_sub_one n.size x clearing hbound
+    have hstep : popcountUpTo n.size x₀ = popcountUpTo n.size (x₀ &&& (x₀ - 1)) + 1 :=
+      popcountUpTo_and_sub_one n.size x₀ clearing hbound
     unfold popcountUpTo at hstep
     have htotal_le : ((Finset.range n.size).filter (fun (i : Nat) => n.testBit i = true)).card ≤ n.size :=
       popcountUpTo_le_bnd n.size n

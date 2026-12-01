@@ -81,11 +81,17 @@ do
 
 prove_correct simplestSort by
   velvet_vcgen [simplestSort] with try finish
-  intro hj1 u hu
-  have hj_step := inv_right_sorted (by grind) j (j + 1) (by grind) (by grind) hj1
-  grind
-  intro hj1 u hk
-  have hj_step := inv_right_sorted (by grind) j (j + 1) (by grind) (by grind) hj1
-  grind
+  case inv_left_le_j =>
+    rename_i j₀ _
+    intro hj1 u hu
+    simp only [j] at hj1 hu ⊢
+    have hj_step := inv_right_sorted (by grind) j₀ (j₀ + 1) (by grind) (by grind) hj1
+    grind
+  case inv_left_le_j =>
+    rename_i j₀
+    intro hj1 u hu
+    simp only [j] at hj1 hu ⊢
+    have hj_step := inv_right_sorted (by grind) j₀ (j₀ + 1) (by grind) (by grind) hj1
+    grind
 
 end SimplestSort

@@ -178,38 +178,40 @@ prove_correct xorQueries by
     intro k hk
     have hk0 : k = 0 := by omega
     subst k
-    simp [xorAll]
+    simp [xorAll, pref]
   case pref_correct_prefix =>
-    rename_i arr _
+    rename_i arr _ _ pref₀ i₀
+    simp only [pref, i, next, prev]
     intro k hk
-    by_cases hki : k ≤ i
-    · have hne : k ≠ i + 1 := by omega
-      rw [getElem!_set!_ne pref (i + 1) k (pref[i]! ^^^ arr[i]!) (by omega) (by omega) hne]
+    by_cases hki : k ≤ i₀
+    · have hne : k ≠ i₀ + 1 := by omega
+      rw [getElem!_set!_ne pref₀ (i₀ + 1) k (pref₀[i₀]! ^^^ arr[i₀]!) (by omega) (by omega) hne]
       exact pref_correct_prefix k hki
-    · have hkeq : k = i + 1 := by omega
+    · have hkeq : k = i₀ + 1 := by omega
       subst k
-      rw [getElem!_set!_eq pref (i + 1) (pref[i]! ^^^ arr[i]!) (by omega)]
-      rw [pref_correct_prefix i (by omega)]
-      exact (xorAll_extract_succ arr i building_pref).symm
+      rw [getElem!_set!_eq pref₀ (i₀ + 1) (pref₀[i₀]! ^^^ arr[i₀]!) (by omega)]
+      rw [pref_correct_prefix i₀ (by omega)]
+      exact (xorAll_extract_succ arr i₀ building_pref).symm
   case ans_correct_prefix =>
-    rename_i arr queries
+    rename_i arr queries _ _ ans₀ j₀
+    simp only [ans, j, xr, xl, r, l, q]
     intro k hk
-    by_cases hkj : k < j
-    · have hne : k ≠ j := by omega
-      rw [getElem!_set!_ne ans j k (pref[queries[j]!.2 + 1]! ^^^ pref[queries[j]!.1]!) (by omega) (by omega) hne]
+    by_cases hkj : k < j₀
+    · have hne : k ≠ j₀ := by omega
+      rw [getElem!_set!_ne ans₀ j₀ k (pref[queries[j₀]!.2 + 1]! ^^^ pref[queries[j₀]!.1]!) (by omega) (by omega) hne]
       exact ans_correct_prefix k hkj
-    · have hkeq : k = j := by omega
+    · have hkeq : k = j₀ := by omega
       subst k
-      rw [getElem!_set!_eq ans j (pref[queries[j]!.2 + 1]! ^^^ pref[queries[j]!.1]!) (by omega)]
-      have hq := valid_queries j answering
+      rw [getElem!_set!_eq ans₀ j₀ (pref[queries[j₀]!.2 + 1]! ^^^ pref[queries[j₀]!.1]!) (by omega)]
+      have hq := valid_queries j₀ answering
       have hl := hq.1
       have hr := hq.2
-      have hpr : pref[queries[j]!.2 + 1]! = xorAll (arr.extract 0 (queries[j]!.2 + 1)) := by
-        rw [pref_correct_prefix (queries[j]!.2 + 1) (by omega)]
-      have hpl : pref[queries[j]!.1]! = xorAll (arr.extract 0 queries[j]!.1) := by
-        rw [pref_correct_prefix queries[j]!.1 (by omega)]
+      have hpr : pref[queries[j₀]!.2 + 1]! = xorAll (arr.extract 0 (queries[j₀]!.2 + 1)) := by
+        rw [pref_correct_prefix (queries[j₀]!.2 + 1) (by omega)]
+      have hpl : pref[queries[j₀]!.1]! = xorAll (arr.extract 0 queries[j₀]!.1) := by
+        rw [pref_correct_prefix queries[j₀]!.1 (by omega)]
       rw [hpr, hpl]
-      exact (subarrayXor_eq_pref_xor arr queries[j]!.1 queries[j]!.2 hl hr).symm
+      exact (subarrayXor_eq_pref_xor arr queries[j₀]!.1 queries[j₀]!.2 hl hr).symm
   case correct_answer =>
     exact ⟨ans_size, fun k hk => ans_correct_prefix k (by omega)⟩
 

@@ -298,7 +298,7 @@ prove_correct uniqueOccurrences by
     intro v hv
     exact step_preserves_prefix_counts _ _ _ counting count_size valid prefix_counts v hv
   case unique =>
-    rename_i arr
+    rename_i arr _
     have hcounts : ∀ v, inProblemRange v → counts[(v + 1000).toNat]! = arr.count v := by
       intro v hv
       have h1 := prefix_counts v hv

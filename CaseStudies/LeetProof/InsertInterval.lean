@@ -541,11 +541,11 @@ theorem mergeCoveredByPrefix_full (intervals : Array Interval) (x : Int) :
 prove_correct mergeSource by
   velvet_vcgen [mergeSource] with try finish
   case merged_prefix =>
-    simp [MergeInvariant, mergeAllValid, mergeNondecreasingStarts,
+    simp [result, MergeInvariant, mergeAllValid, mergeNondecreasingStarts,
       mergeStrictlyNonOverlapping, mergeCoveredBy, mergeCoveredByPrefix,
       mergeStartsFromPrefix]
   case merged =>
-    rename_i intervals
+    rename_i intervals _
     rcases merged_prefix with ⟨hi, hvalid, hstarts, hsep, hcover, _⟩
     have hieq : i = intervals.size := by omega
     subst i
@@ -933,16 +933,16 @@ prove_correct insertInterval by
   case pending_wf => exact canonical_input.2
   case result_canonical => exact canonical_empty
   case inserted =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀
     have hext : intervals.extract 0 i = intervals := by subst i; simp
-    have hcov : ∀ x, coveredBy x result ∨ memInterval x (curStart, curEnd) ↔
+    have hcov : ∀ x, coveredBy x result₀ ∨ memInterval x (curStart, curEnd) ↔
         coveredBy x intervals ∨ memInterval x (newStart, newEnd) := by
       intro x
       simpa [not_inserted, hext] using coverage x
-    exact finish_not_inserted intervals (newStart, newEnd) (curStart, curEnd) result
+    exact finish_not_inserted intervals (newStart, newEnd) (curStart, curEnd) result₀
       result_canonical pending_wf (result_before_pending not_inserted) hcov
   case inserted =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _
     have hins : inserted = true := by cases inserted <;> simp_all
     have hext : intervals.extract 0 i = intervals := by subst i; simp
     have hcov : ∀ x, coveredBy x result ↔
@@ -951,147 +951,151 @@ prove_correct insertInterval by
       simpa [hins, hext] using coverage x
     exact finish_inserted intervals (newStart, newEnd) result result_canonical hcov
   case result_canonical =>
-    rename_i intervals newStart newEnd
-    exact canonical_push result intervals[i]! result_canonical
-      (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+    rename_i intervals newStart newEnd _ result₀ i₀
+    exact canonical_push result₀ intervals[i₀]! result_canonical
+      (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
       (result_before_next scanning)
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀
     intro hnext
     right
     rw [pushed_before_next]
-    exact input_next_separated intervals (newStart, newEnd) canonical_input i hnext
+    exact input_next_separated intervals (newStart, newEnd) canonical_input i₀ hnext
   case coverage =>
-    rename_i intervals newStart newEnd
-    exact coverage_push_step intervals (newStart, newEnd) (curStart, curEnd) result inserted i
+    rename_i intervals newStart newEnd _ result₀ i₀
+    exact coverage_push_step intervals (newStart, newEnd) (curStart, curEnd) result₀ inserted i₀
       scanning coverage
   case inserted_pending =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀
     intro _
-    exact witness_survives_push result intervals[i]! (curStart, curEnd)
+    exact witness_survives_push result₀ intervals[i₀]! (curStart, curEnd)
       (inserted_pending already_inserted)
   case result_canonical =>
-    rename_i intervals newStart newEnd
-    exact canonical_push result intervals[i]! result_canonical
-      (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+    rename_i intervals newStart newEnd _ result₀ i₀
+    exact canonical_push result₀ intervals[i₀]! result_canonical
+      (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
       (result_before_next scanning)
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀
     intro hnext
     right
     rw [pushed_before_next]
-    exact input_next_separated intervals (newStart, newEnd) canonical_input i hnext
+    exact input_next_separated intervals (newStart, newEnd) canonical_input i₀ hnext
   case coverage =>
-    rename_i intervals newStart newEnd
-    exact coverage_push_step intervals (newStart, newEnd) (curStart, curEnd) result inserted i
+    rename_i intervals newStart newEnd _ result₀ i₀
+    exact coverage_push_step intervals (newStart, newEnd) (curStart, curEnd) result₀ inserted i₀
       scanning coverage
   case result_canonical =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀ result₁
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hc1 := canonical_push result (curStart, curEnd) result_canonical pending_wf
+    have hc1 := canonical_push result₀ (curStart, curEnd) result_canonical pending_wf
       (result_before_pending hins)
-    apply canonical_push (result.push (curStart, curEnd)) intervals[i]! hc1
-      (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+    apply canonical_push (result₀.push (curStart, curEnd)) intervals[i₀]! hc1
+      (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
     right
     rw [pushed_before_next]
     exact pending_before
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀ result₁
     intro hnext
     right
     rw [pushed_before_next]
-    exact input_next_separated intervals (newStart, newEnd) canonical_input i hnext
+    exact input_next_separated intervals (newStart, newEnd) canonical_input i₀ hnext
   case coverage =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ result₀ i₀ result₁
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hcov1 : ∀ x, coveredBy x (result.push (curStart, curEnd)) ↔
-        coveredBy x (intervals.extract 0 i) ∨ memInterval x (newStart, newEnd) := by
+    have hcov1 : ∀ x, coveredBy x (result₀.push (curStart, curEnd)) ↔
+        coveredBy x (intervals.extract 0 i₀) ∨ memInterval x (newStart, newEnd) := by
       intro x
       rw [coveredBy_push]
       simpa [hins] using coverage x
     have hcov2 := coverage_push_step intervals (newStart, newEnd) (curStart, curEnd)
-      (result.push (curStart, curEnd)) true i scanning
+      (result₀.push (curStart, curEnd)) true i₀ scanning
       (fun x => by simpa using hcov1 x)
     simpa using hcov2
   case inserted_pending =>
-    rename_i intervals newStart newEnd
-    apply witness_survives_push (result.push (curStart, curEnd)) intervals[i]!
+    rename_i intervals newStart newEnd _ result₀ i₀ result₁
+    apply witness_survives_push (result₀.push (curStart, curEnd)) intervals[i₀]!
       (curStart, curEnd)
-    exact ⟨result.size, by simp, getElem!_push_eq' result (curStart, curEnd)⟩
+    exact ⟨result₀.size, by simp, getElem!_push_eq' result₀ (curStart, curEnd)⟩
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     intro hnext
-    exact unchanged_result_before_next intervals (newStart, newEnd) result i scanning
+    exact unchanged_result_before_next intervals (newStart, newEnd) result i₀ scanning
       (result_before_next scanning) hnext canonical_input
   case coverage =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i]! ↔
-        memInterval x (intervals[i]!.1, intervals[i]!.2) := by
+    dsimp only [s, e, iv] at extend_left extend_right
+    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i₀]! ↔
+        memInterval x (intervals[i₀]!.1, intervals[i₀]!.2) := by
       intro x
-      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i]!
-        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i₀]!
+        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
         pending_before before_pending
       simpa [min_eq_right (le_of_lt extend_left), max_eq_right (le_of_lt extend_right)] using hu
     have hc := coverage_merge_step intervals (newStart, newEnd) (curStart, curEnd)
-      (intervals[i]!.1, intervals[i]!.2) result i scanning
+      (intervals[i₀]!.1, intervals[i₀]!.2) result i₀ scanning
       (fun x => by simpa [hins] using coverage x) hm
     simpa [hins] using hc
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     intro hnext
-    exact unchanged_result_before_next intervals (newStart, newEnd) result i scanning
+    exact unchanged_result_before_next intervals (newStart, newEnd) result i₀ scanning
       (result_before_next scanning) hnext canonical_input
   case coverage =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i]! ↔
-        memInterval x (intervals[i]!.1, curEnd) := by
+    dsimp only [s, e, iv] at extend_left extend_right
+    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i₀]! ↔
+        memInterval x (intervals[i₀]!.1, curEnd) := by
       intro x
-      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i]!
-        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i₀]!
+        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
         pending_before before_pending
       simpa [min_eq_right (le_of_lt extend_left), max_eq_left (le_of_not_gt extend_right)] using hu
     have hc := coverage_merge_step intervals (newStart, newEnd) (curStart, curEnd)
-      (intervals[i]!.1, curEnd) result i scanning
+      (intervals[i₀]!.1, curEnd) result i₀ scanning
       (fun x => by simpa [hins] using coverage x) hm
     simpa [hins] using hc
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     intro hnext
-    exact unchanged_result_before_next intervals (newStart, newEnd) result i scanning
+    exact unchanged_result_before_next intervals (newStart, newEnd) result i₀ scanning
       (result_before_next scanning) hnext canonical_input
   case coverage =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i]! ↔
-        memInterval x (curStart, intervals[i]!.2) := by
+    dsimp only [s, e, iv] at extend_left extend_right
+    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i₀]! ↔
+        memInterval x (curStart, intervals[i₀]!.2) := by
       intro x
-      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i]!
-        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i₀]!
+        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
         pending_before before_pending
       simpa [min_eq_left (le_of_not_gt extend_left), max_eq_right (le_of_lt extend_right)] using hu
     have hc := coverage_merge_step intervals (newStart, newEnd) (curStart, curEnd)
-      (curStart, intervals[i]!.2) result i scanning
+      (curStart, intervals[i₀]!.2) result i₀ scanning
       (fun x => by simpa [hins] using coverage x) hm
     simpa [hins] using hc
   case result_before_next =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     intro hnext
-    exact unchanged_result_before_next intervals (newStart, newEnd) result i scanning
+    exact unchanged_result_before_next intervals (newStart, newEnd) result i₀ scanning
       (result_before_next scanning) hnext canonical_input
   case coverage =>
-    rename_i intervals newStart newEnd
+    rename_i intervals newStart newEnd _ i₀
     have hins : inserted = false := by cases inserted <;> simp_all
-    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i]! ↔
+    dsimp only [s, e, iv] at extend_left extend_right
+    have hm : ∀ x, memInterval x (curStart, curEnd) ∨ memInterval x intervals[i₀]! ↔
         memInterval x (curStart, curEnd) := by
       intro x
-      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i]!
-        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i scanning)
+      have hu := memInterval_union_overlap x (curStart, curEnd) intervals[i₀]!
+        pending_wf (canonical_input_wf intervals (newStart, newEnd) canonical_input i₀ scanning)
         pending_before before_pending
       simpa [min_eq_left (le_of_not_gt extend_left), max_eq_left (le_of_not_gt extend_right)] using hu
     have hc := coverage_merge_step intervals (newStart, newEnd) (curStart, curEnd)
-      (curStart, curEnd) result i scanning
+      (curStart, curEnd) result i₀ scanning
       (fun x => by simpa [hins] using coverage x) hm
     simpa [hins] using hc
 

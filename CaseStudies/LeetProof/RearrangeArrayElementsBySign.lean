@@ -543,7 +543,7 @@ theorem rearrange_correct (nums : Array Int) (hpre : precondition nums) :
 prove_correct rearrangeArray by
   velvet_vcgen [rearrangeArray, postcondition] with try finish
   case rearranged =>
-    rename_i nums
+    rename_i nums _ _ _
     rw [collectGo.eq_def (i := i)] at continuation
     simp only [collecting, ↓reduceIte] at continuation
     rw [interleaveGo.eq_def (i := j)] at continuation_1
@@ -556,15 +556,20 @@ prove_correct rearrangeArray by
     rw [h_rearrange]
     exact rearrange_correct nums valid
   case continuation =>
-    rw [collectGo.eq_def (i := i)] at continuation
+    rename_i pos₀ i₀
+    rw [collectGo.eq_def (i := i₀)] at continuation
+    simp only [x] at pos_elem
     simp only [collecting, pos_elem, ↓reduceIte] at continuation
     exact continuation
   case continuation =>
-    rw [collectGo.eq_def (i := i)] at continuation
+    rename_i neg₀ i₀
+    rw [collectGo.eq_def (i := i₀)] at continuation
+    simp only [x] at pos_elem
     simp only [collecting, pos_elem, ↓reduceIte] at continuation
     exact continuation
   case continuation =>
-    rw [interleaveGo.eq_def (i := j)] at continuation_1
+    rename_i res₀ j₀
+    rw [interleaveGo.eq_def (i := j₀)] at continuation_1
     simp only [interleaving, ↓reduceIte] at continuation_1
     exact continuation_1
 

@@ -574,7 +574,7 @@ prove_correct checkInclusion by
   case zeros_exact =>
     exact (prefixZeroCount_zero _).symm
   case included =>
-    rename_i s1 s2
+    rename_i s1 s2 _
     have hi : i = s1.size := by omega
     have hj : j = unicodeSize := by omega
     have hmodel : diffModel diff s1.toList (window s2.toList 0 s1.size) := by
@@ -593,19 +593,19 @@ prove_correct checkInclusion by
       (window s2.toList 0 s1.size) hmodel init_invalid).mp hall
     exact postcondition_true s1 s2 ⟨0, by omega, hperm⟩
   case slide_model =>
-    rename_i s1 s2
+    rename_i s1 s2 _
     have hi : i = s1.size := by omega
     rw [hi] at init_model
     simpa [window, toList_take_size] using init_model
   case slide_zeros =>
-    rename_i s1 s2
+    rename_i s1 s2 _
     have hj : j = unicodeSize := by omega
     calc
       zeros = prefixZeroCount diff j := zeros_exact
       _ = prefixZeroCount diff diff.size := by rw [hj, zero_size]
       _ = zeroCount diff := prefixZeroCount_size diff
   case slide_not_found =>
-    rename_i s1 s2
+    rename_i s1 s2 _
     intro p hp hperm
     have hi : i = s1.size := by omega
     have hj : j = unicodeSize := by omega
@@ -624,135 +624,135 @@ prove_correct checkInclusion by
     exact (zeroCount_iff_isPermutation diff s1.toList
       (window s2.toList 0 s1.size) hmodel init_invalid).mpr hperm
   case slide_model =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
     have hn : 0 < s1.size := by omega
-    have hb : left + s1.size < s2.size := by omega
-    have h := slide_diff_model diff s1.toList s2.toList left s1.size hn hb slide_model
-    simpa [toList_get! s2 left (by omega),
-      toList_get! s2 (left + s1.size) (by omega)] using h
+    have hb : left₀ + s1.size < s2.size := by omega
+    have h := slide_diff_model diff₀ s1.toList s2.toList left₀ s1.size hn hb slide_model
+    simpa +zetaDelta [toList_get! s2 left₀ (by omega),
+      toList_get! s2 (left₀ + s1.size) (by omega)] using h
   case slide_model =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
     have hn : 0 < s1.size := by omega
-    have hb : left + s1.size < s2.size := by omega
-    have h := slide_diff_model diff s1.toList s2.toList left s1.size hn hb slide_model
-    simpa [toList_get! s2 left (by omega),
-      toList_get! s2 (left + s1.size) (by omega)] using h
+    have hb : left₀ + s1.size < s2.size := by omega
+    have h := slide_diff_model diff₀ s1.toList s2.toList left₀ s1.size hn hb slide_model
+    simpa +zetaDelta [toList_get! s2 left₀ (by omega),
+      toList_get! s2 (left₀ + s1.size) (by omega)] using h
   case slide_invalid =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
-    have hout := invalidSlotsZero_set_char diff s2[left]!
-      (diff[s2[left]!.toNat]! + 1) slide_size slide_invalid
-    have hd1 : (diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)).size = unicodeSize := by
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
+    have hout := invalidSlotsZero_set_char diff₀ s2[left₀]!
+      (diff₀[s2[left₀]!.toNat]! + 1) slide_size slide_invalid
+    have hd1 : (diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)).size = unicodeSize := by
       simp [slide_size]
     have hin := invalidSlotsZero_set_char
-      (diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)) s2[left + s1.size]!
-      ((diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1))[s2[left + s1.size]!.toNat]! - 1)
+      (diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)) s2[left₀ + s1.size]!
+      ((diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1))[s2[left₀ + s1.size]!.toNat]! - 1)
       hd1 hout
     exact hin
   case slide_invalid =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
-    have hout := invalidSlotsZero_set_char diff s2[left]!
-      (diff[s2[left]!.toNat]! + 1) slide_size slide_invalid
-    have hd1 : (diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)).size = unicodeSize := by
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
+    have hout := invalidSlotsZero_set_char diff₀ s2[left₀]!
+      (diff₀[s2[left₀]!.toNat]! + 1) slide_size slide_invalid
+    have hd1 : (diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)).size = unicodeSize := by
       simp [slide_size]
     have hin := invalidSlotsZero_set_char
-      (diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)) s2[left + s1.size]!
-      ((diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1))[s2[left + s1.size]!.toNat]! - 1)
+      (diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)) s2[left₀ + s1.size]!
+      ((diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1))[s2[left₀ + s1.size]!.toNat]! - 1)
       hd1 hout
     exact hin
   case slide_zeros =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
-    have h := slide_zeroCount diff zeros s2[left]! s2[left + s1.size]! slide_size slide_zeros
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
+    have h := slide_zeroCount diff₀ zeros₀ s2[left₀]! s2[left₀ + s1.size]! slide_size slide_zeros
     exact h
   case slide_zeros =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
-    have h := slide_zeroCount diff zeros s2[left]! s2[left + s1.size]! slide_size slide_zeros
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
+    have h := slide_zeroCount diff₀ zeros₀ s2[left₀]! s2[left₀ + s1.size]! slide_size slide_zeros
     exact h
   case slide_found =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
-    let d1 := diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)
-    let d2 := d1.set! s2[left + s1.size]!.toNat (d1[s2[left + s1.size]!.toNat]! - 1)
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
+    let d1 := diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)
+    let d2 := d1.set! s2[left₀ + s1.size]!.toNat (d1[s2[left₀ + s1.size]!.toNat]! - 1)
     let newZeros := adjustZeroCount
-      (adjustZeroCount zeros diff[s2[left]!.toNat]! (diff[s2[left]!.toNat]! + 1))
-      d1[s2[left + s1.size]!.toNat]! (d1[s2[left + s1.size]!.toNat]! - 1)
-    have hmodelNew : diffModel d2 s1.toList (window s2.toList (left + 1) s1.size) := by
-      have h := slide_diff_model diff s1.toList s2.toList left s1.size
-        (by omega) (by simpa using (show left + s1.size < s2.size by omega)) slide_model
+      (adjustZeroCount zeros₀ diff₀[s2[left₀]!.toNat]! (diff₀[s2[left₀]!.toNat]! + 1))
+      d1[s2[left₀ + s1.size]!.toNat]! (d1[s2[left₀ + s1.size]!.toNat]! - 1)
+    have hmodelNew : diffModel d2 s1.toList (window s2.toList (left₀ + 1) s1.size) := by
+      have h := slide_diff_model diff₀ s1.toList s2.toList left₀ s1.size
+        (by omega) (by simpa using (show left₀ + s1.size < s2.size by omega)) slide_model
       simpa [d1, d2, getElem!_pos, hleft,
-        show left + s1.size < s2.size by omega,
-        toList_get! s2 left (by omega),
-        toList_get! s2 (left + s1.size) (by omega)] using h
+        show left₀ + s1.size < s2.size by omega,
+        toList_get! s2 left₀ (by omega),
+        toList_get! s2 (left₀ + s1.size) (by omega)] using h
     have hinvalidNew : invalidSlotsZero d2 := by
-      have h1 := invalidSlotsZero_set_char diff s2[left]!
-        (diff[s2[left]!.toNat]! + 1) slide_size slide_invalid
+      have h1 := invalidSlotsZero_set_char diff₀ s2[left₀]!
+        (diff₀[s2[left₀]!.toNat]! + 1) slide_size slide_invalid
       have hs1 : d1.size = unicodeSize := by simp [d1, slide_size]
-      exact invalidSlotsZero_set_char d1 s2[left + s1.size]!
-        (d1[s2[left + s1.size]!.toNat]! - 1) hs1 (by simpa [d1] using h1)
+      exact invalidSlotsZero_set_char d1 s2[left₀ + s1.size]!
+        (d1[s2[left₀ + s1.size]!.toNat]! - 1) hs1 (by simpa [d1] using h1)
     have hzeroNew : newZeros = zeroCount d2 := by
       simpa [newZeros, d1, d2, getElem!_pos, hleft,
-        show left + s1.size < s2.size by omega] using
-        (slide_zeroCount diff zeros s2[left]! s2[left + s1.size]! slide_size slide_zeros)
-    refine ⟨left + 1, by omega, ?_⟩
+        show left₀ + s1.size < s2.size by omega] using
+        (slide_zeroCount diff₀ zeros₀ s2[left₀]! s2[left₀ + s1.size]! slide_size slide_zeros)
+    refine ⟨left₀ + 1, by omega, ?_⟩
     apply (zeroCount_iff_isPermutation d2 s1.toList
-      (window s2.toList (left + 1) s1.size) hmodelNew hinvalidNew).mp
+      (window s2.toList (left₀ + 1) s1.size) hmodelNew hinvalidNew).mp
     rw [← hzeroNew]
-    simpa [newZeros, d1, getElem!_pos, hleft,
-      show left + s1.size < s2.size by omega,
-      toList_get! s2 left (by omega),
-      toList_get! s2 (left + s1.size) (by omega)] using match_found
+    simpa +zetaDelta [newZeros, d1, getElem!_pos, hleft,
+      show left₀ + s1.size < s2.size by omega,
+      toList_get! s2 left₀ (by omega),
+      toList_get! s2 (left₀ + s1.size) (by omega)] using match_found
   case slide_not_found =>
-    rename_i s1 s2 diff0 zeros0
-    subst right
-    have hleft : left < s2.size := by omega
+    rename_i s1 s2 _ _ _ diff₀ zeros₀ left₀ right₀ _ _ _ _
+    subst right₀
+    have hleft : left₀ < s2.size := by omega
     intro _ p hp hperm
-    by_cases hple : p ≤ left
+    by_cases hple : p ≤ left₀
     · exact slide_not_found sliding.2 p hple hperm
-    · have hpnext : p = left + 1 := by omega
+    · have hpnext : p = left₀ + 1 := by omega
       subst p
-      let d1 := diff.set! s2[left]!.toNat (diff[s2[left]!.toNat]! + 1)
-      let d2 := d1.set! s2[left + s1.size]!.toNat (d1[s2[left + s1.size]!.toNat]! - 1)
+      let d1 := diff₀.set! s2[left₀]!.toNat (diff₀[s2[left₀]!.toNat]! + 1)
+      let d2 := d1.set! s2[left₀ + s1.size]!.toNat (d1[s2[left₀ + s1.size]!.toNat]! - 1)
       let newZeros := adjustZeroCount
-        (adjustZeroCount zeros diff[s2[left]!.toNat]! (diff[s2[left]!.toNat]! + 1))
-        d1[s2[left + s1.size]!.toNat]! (d1[s2[left + s1.size]!.toNat]! - 1)
-      have hmodelNew : diffModel d2 s1.toList (window s2.toList (left + 1) s1.size) := by
-        have h := slide_diff_model diff s1.toList s2.toList left s1.size
-          (by omega) (by simpa using (show left + s1.size < s2.size by omega)) slide_model
+        (adjustZeroCount zeros₀ diff₀[s2[left₀]!.toNat]! (diff₀[s2[left₀]!.toNat]! + 1))
+        d1[s2[left₀ + s1.size]!.toNat]! (d1[s2[left₀ + s1.size]!.toNat]! - 1)
+      have hmodelNew : diffModel d2 s1.toList (window s2.toList (left₀ + 1) s1.size) := by
+        have h := slide_diff_model diff₀ s1.toList s2.toList left₀ s1.size
+          (by omega) (by simpa using (show left₀ + s1.size < s2.size by omega)) slide_model
         simpa [d1, d2, getElem!_pos, hleft,
-          show left + s1.size < s2.size by omega,
-          toList_get! s2 left (by omega),
-          toList_get! s2 (left + s1.size) (by omega)] using h
+          show left₀ + s1.size < s2.size by omega,
+          toList_get! s2 left₀ (by omega),
+          toList_get! s2 (left₀ + s1.size) (by omega)] using h
       have hinvalidNew : invalidSlotsZero d2 := by
-        have h1 := invalidSlotsZero_set_char diff s2[left]!
-          (diff[s2[left]!.toNat]! + 1) slide_size slide_invalid
+        have h1 := invalidSlotsZero_set_char diff₀ s2[left₀]!
+          (diff₀[s2[left₀]!.toNat]! + 1) slide_size slide_invalid
         have hs1 : d1.size = unicodeSize := by simp [d1, slide_size]
-        exact invalidSlotsZero_set_char d1 s2[left + s1.size]!
-          (d1[s2[left + s1.size]!.toNat]! - 1) hs1 (by simpa [d1] using h1)
+        exact invalidSlotsZero_set_char d1 s2[left₀ + s1.size]!
+          (d1[s2[left₀ + s1.size]!.toNat]! - 1) hs1 (by simpa [d1] using h1)
       have hzeroNew : newZeros = zeroCount d2 := by
         simpa [newZeros, d1, d2, getElem!_pos, hleft,
-          show left + s1.size < s2.size by omega] using
-          (slide_zeroCount diff zeros s2[left]! s2[left + s1.size]! slide_size slide_zeros)
+          show left₀ + s1.size < s2.size by omega] using
+          (slide_zeroCount diff₀ zeros₀ s2[left₀]! s2[left₀ + s1.size]! slide_size slide_zeros)
       apply match_found
       have heq : newZeros = (unicodeSize : Int) := by
         rw [hzeroNew]
         exact (zeroCount_iff_isPermutation d2 s1.toList
-          (window s2.toList (left + 1) s1.size) hmodelNew hinvalidNew).mpr hperm
-      simpa [newZeros, d1, getElem!_pos, hleft,
-        show left + s1.size < s2.size by omega,
-        toList_get! s2 left (by omega),
-        toList_get! s2 (left + s1.size) (by omega)] using heq
+          (window s2.toList (left₀ + 1) s1.size) hmodelNew hinvalidNew).mpr hperm
+      simpa +zetaDelta [newZeros, d1, getElem!_pos, hleft,
+        show left₀ + s1.size < s2.size by omega,
+        toList_get! s2 left₀ (by omega),
+        toList_get! s2 (left₀ + s1.size) (by omega)] using heq
   case included =>
-    rename_i s1 s2 diff0 zeros0
+    rename_i s1 s2 _ _ _
     unfold postcondition
     constructor
     · intro hf
@@ -768,33 +768,35 @@ prove_correct checkInclusion by
         have hpl : p ≤ left := by omega
         exact False.elim (slide_not_found rfl p hpl hperm)
   case init_model =>
-    rename_i s1 s2
-    have hi2 : i < s2.size := by omega
+    rename_i s1 s2 _ diff₀ i₀ _
+    have hi2 : i₀ < s2.size := by omega
     have ht1 := List.take_succ_eq_append_getElem (l := s1.toList) (by simpa using initializing)
     have ht2 := List.take_succ_eq_append_getElem (l := s2.toList) (by simpa using hi2)
-    have hleft := diffModel_append_left diff (s1.toList.take i) (s2.toList.take i)
-      s1[i]! init_model
+    have hleft := diffModel_append_left diff₀ (s1.toList.take i₀) (s2.toList.take i₀)
+      s1[i₀]! init_model
     have hboth := diffModel_append_right
-      (diff.set! s1[i]!.toNat (diff[s1[i]!.toNat]! + 1))
-      (s1.toList.take i ++ [s1[i]!]) (s2.toList.take i) s2[i]! hleft
-    simpa [ht1, ht2, toList_get! s1 i initializing, toList_get! s2 i hi2] using hboth
+      (diff₀.set! s1[i₀]!.toNat (diff₀[s1[i₀]!.toNat]! + 1))
+      (s1.toList.take i₀ ++ [s1[i₀]!]) (s2.toList.take i₀) s2[i₀]! hleft
+    simpa +zetaDelta [ht1, ht2, toList_get! s1 i₀ initializing, toList_get! s2 i₀ hi2] using hboth
   case init_invalid =>
-    rename_i s1 s2
-    have h1 := invalidSlotsZero_set_char diff s1[i]!
-      (diff[s1[i]!.toNat]! + 1)
+    rename_i s1 s2 _ diff₀ i₀ _
+    have h1 := invalidSlotsZero_set_char diff₀ s1[i₀]!
+      (diff₀[s1[i₀]!.toNat]! + 1)
       init_model.1 init_invalid
-    have hsize1 : (diff.set! s1[i]!.toNat (diff[s1[i]!.toNat]! + 1)).size = unicodeSize := by
+    have hsize1 : (diff₀.set! s1[i₀]!.toNat (diff₀[s1[i₀]!.toNat]! + 1)).size = unicodeSize := by
       simp [init_model.1]
     have h2 := invalidSlotsZero_set_char
-      (diff.set! s1[i]!.toNat (diff[s1[i]!.toNat]! + 1)) s2[i]!
-      ((diff.set! s1[i]!.toNat (diff[s1[i]!.toNat]! + 1))[s2[i]!.toNat]! - 1)
+      (diff₀.set! s1[i₀]!.toNat (diff₀[s1[i₀]!.toNat]! + 1)) s2[i₀]!
+      ((diff₀.set! s1[i₀]!.toNat (diff₀[s1[i₀]!.toNat]! + 1))[s2[i₀]!.toNat]! - 1)
       hsize1 h1
     exact h2
   case zeros_exact =>
-    rw [prefixZeroCount_succ diff j (by omega), ← zeros_exact]
-    simp [is_zero]
+    rename_i s1 s2 _ zeros₀ j₀
+    rw [prefixZeroCount_succ diff j₀ (by omega), ← zeros_exact]
+    simp [is_zero, zeros]
   case zeros_exact =>
-    rw [prefixZeroCount_succ diff j (by omega), ← zeros_exact]
+    rename_i s1 s2 _ j₀
+    rw [prefixZeroCount_succ diff j₀ (by omega), ← zeros_exact]
     simp [is_zero]
 
 end Proof

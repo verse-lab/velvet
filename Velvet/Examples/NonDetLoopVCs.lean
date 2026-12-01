@@ -23,19 +23,17 @@ example : batchedRead.spec_triple := by
       0 + n ≤ n
     grind
   case signals1 =>
-    rename_i a
     show
       False
     grind
   case termination =>
-    rename_i i
+    rename_i left₀ _ _
     show
-      left - min i.val left < left
+      left < left₀
     grind
   case progress =>
-    rename_i i
     show
-      reads + 1 + (left - min i.val left) ≤ n
+      reads + left ≤ n
     grind
   case at_most_n =>
     show
@@ -55,19 +53,17 @@ example : chunkedSend.spec_triple := by
       sent = total
     grind
   case signals1 =>
-    rename_i a
     show
       False
     grind
   case termination =>
-    rename_i i
+    rename_i sent₀ _
     show
-      total - (sent + min i.val (total - sent)) < total - sent
+      total - sent < total - sent₀
     grind
   case sent_le =>
-    rename_i i
     show
-      sent + min i.val (total - sent) ≤ total
+      sent ≤ total
     grind
   case sent_le =>
     show
@@ -87,24 +83,21 @@ example : retry.spec_triple := by
       0 ≤ maxAttempts
     grind
   case signals1 =>
-    rename_i a
     show
       False
     grind
   case within_budget =>
-    rename_i i
     show
       ∀ (k : Nat), some attempt = some k → k < maxAttempts
     grind
   case termination =>
-    rename_i i
+    rename_i attempt₀ _
     show
-      maxAttempts - (attempt + 1) < maxAttempts - attempt
+      maxAttempts - attempt < maxAttempts - attempt₀
     grind
   case bound =>
-    rename_i i
     show
-      attempt + 1 ≤ maxAttempts
+      attempt ≤ maxAttempts
     grind
   case within_budget =>
     show
@@ -120,24 +113,21 @@ example : retryCount.spec_triple := by
       0 ≤ maxAttempts
     grind
   case signals1 =>
-    rename_i a
     show
       False
     grind
   case within_budget =>
-    rename_i i
     show
       attempt + 1 ≤ maxAttempts
     grind
   case termination =>
-    rename_i i
+    rename_i attempt₀ _
     show
-      maxAttempts - (attempt + 1) < maxAttempts - attempt
+      maxAttempts - attempt < maxAttempts - attempt₀
     grind
   case bound =>
-    rename_i i
     show
-      attempt + 1 ≤ maxAttempts
+      attempt ≤ maxAttempts
     grind
   case bound =>
     show
@@ -157,9 +147,8 @@ example : pollUntilReady.spec_triple := by
   unfold pollUntilReady.spec_triple
   velvet_vcgen [pollUntilReady]
   case counted =>
-    rename_i i
     show
-      i.val = true → 1 ≤ polls + 1
+      ready = true → 1 ≤ polls
     grind
   case polled =>
     show
@@ -196,7 +185,7 @@ example : sampleInRange.spec_triple := by
   unfold sampleInRange.spec_triple
   velvet_vcgen [sampleInRange]
   case in_range =>
-    rename_i lo hi i
+    rename_i lo hi _
     show
       lo ≤ lo ∧ lo ≤ hi
     grind
@@ -206,7 +195,7 @@ example : sampleInRange.spec_triple := by
       lo ≤ x ∧ x ≤ hi
     grind
   case in_range =>
-    rename_i lo hi
+    rename_i lo hi _
     show
       lo ≤ v ∧ v ≤ hi
     grind

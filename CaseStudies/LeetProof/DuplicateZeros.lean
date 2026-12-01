@@ -457,21 +457,21 @@ prove_correct duplicateZeros by
     rename_i arr
     unfold duplicateZerosFun
     rw [countZerosGo.eq_def (i := i)] at count_continuation
-    simp [counted] at count_continuation
-    rw [count_continuation]
+    simp [counted, n] at count_continuation
+    rw [← count_continuation]
   case duplicated =>
-    rename_i arr
+    rename_i arr _
     rw [duplicateZerosGo.eq_def] at write_continuation
     simp [written] at write_continuation
     rw [write_continuation]
     exact duplicateZerosFun_correct arr
   case write_continuation =>
-    rename_i arr
-    have hidx : idx = (idx - 1) + 1 := by omega
-    have hstep : duplicateZerosGo arr arr.size idx j res =
-        duplicateZerosGo arr arr.size (idx - 1)
-          (duplicateZerosStep arr arr.size (idx - 1) j res).1
-          (duplicateZerosStep arr arr.size (idx - 1) j res).2 := by
+    rename_i arr _ j₀ idx₀ res₀
+    have hidx : idx₀ = (idx₀ - 1) + 1 := by omega
+    have hstep : duplicateZerosGo arr arr.size idx₀ j₀ res₀ =
+        duplicateZerosGo arr arr.size (idx₀ - 1)
+          (duplicateZerosStep arr arr.size (idx₀ - 1) j₀ res₀).1
+          (duplicateZerosStep arr arr.size (idx₀ - 1) j₀ res₀).2 := by
       conv =>
         lhs
         rw [hidx]
@@ -479,11 +479,15 @@ prove_correct duplicateZeros by
     rw [hstep] at write_continuation
     exact write_continuation
   case count_continuation =>
-    rw [countZerosGo.eq_def (i := i)] at count_continuation
+    rename_i i₀ zeros₀
+    rw [countZerosGo.eq_def (i := i₀)] at count_continuation
+    simp only [n] at counting
     simp only [counting, ite_true, is_zero] at count_continuation
     exact count_continuation
   case count_continuation =>
-    rw [countZerosGo.eq_def (i := i)] at count_continuation
+    rename_i i₀
+    rw [countZerosGo.eq_def (i := i₀)] at count_continuation
+    simp only [n] at counting
     simp only [counting, ite_true, is_zero, ite_false] at count_continuation
     exact count_continuation
 

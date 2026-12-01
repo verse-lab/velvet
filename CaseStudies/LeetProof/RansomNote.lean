@@ -156,11 +156,11 @@ prove_correct canConstruct by
     rcases prefix_checked_step ransomNote magazine c cs count_ok hch with ⟨ps, hps, hall⟩
     exact ⟨ps, hps, fun _ => hall⟩
   case suffix =>
-    rename_i ransomNote _
-    exact ⟨ransomNote, by simp⟩
+    rename_i ransomNote _ _
+    exact ⟨ransomNote, by simp [rs]⟩
   case prefix_checked =>
-    rename_i ransomNote _
-    exact ⟨ransomNote, by simp⟩
+    rename_i ransomNote _ _
+    exact ⟨ransomNote, by simp [rs]⟩
 
 end Proof
 

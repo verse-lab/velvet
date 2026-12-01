@@ -141,11 +141,11 @@ prove_correct removeDuplicates by
       simp [Array.mem_def, hn]
     · unfold PrefixOccursInOrderFirst
       exact ⟨fun _ => 0, by simp⟩
-  case continuation => simp [compact, empty]
+  case continuation => simp [compact, empty, last, out]
   case prefix_strict =>
     unfold PrefixStrictIncreasing
     constructor
-    · simpa [Array.size_set!] using (show 1 ≤ _ from Nat.one_le_iff_ne_zero.mpr empty)
+    · simpa [out, Array.size_set!] using (show 1 ≤ _ from Nat.one_le_iff_ne_zero.mpr empty)
     · intro i hi
       omega
   case scanned_members =>
@@ -153,7 +153,7 @@ prove_correct removeDuplicates by
     unfold ScannedMembers
     intro x
     rw [mem_take_succ nums 0 x (Nat.pos_of_ne_zero empty)]
-    simp [Nat.pos_of_ne_zero empty]
+    simp [out, last, Nat.pos_of_ne_zero empty]
   case first_occurrences =>
     rename_i nums
     unfold OccursFirstBefore
@@ -161,7 +161,7 @@ prove_correct removeDuplicates by
     · intro i hi
       have h0 : i = 0 := by omega
       subst i
-      simp [Nat.pos_of_ne_zero empty]
+      simp [out, last, Nat.pos_of_ne_zero empty]
     · intro i j hij hj
       omega
     · intro i hi j hj
@@ -172,10 +172,10 @@ prove_correct removeDuplicates by
     rename_i nums
     unfold LastWritten
     refine ⟨by omega, by omega, by omega, by omega, ?_, ?_⟩
-    · simp
-    · simp [Nat.pos_of_ne_zero empty]
+    · simp [last]
+    · simp [out, last, Nat.pos_of_ne_zero empty]
   case compacted =>
-    rename_i nums
+    rename_i nums _ _
     have hi_eq : i = nums.size := by
       unfold LastWritten at last_written
       omega
@@ -194,6 +194,7 @@ prove_correct removeDuplicates by
       have hfj := hf j hj
       exact ⟨by omega, hfj.2⟩
   case continuation =>
+    simp only [x] at repeated
     rw [compactScan.eq_def] at continuation
     simp only [scanning, repeated] at continuation
     exact continuation
@@ -219,35 +220,38 @@ prove_correct removeDuplicates by
     unfold LastWritten at last_written ⊢
     refine ⟨by omega, last_written.2.1, by omega,
       by omega, ?_, last_written.2.2.2.2.2⟩
-    simpa using repeated.symm
+    simpa [i, x] using repeated.symm
   case continuation =>
+    simp only [x] at repeated
     rw [compactScan.eq_def] at continuation
     simp only [scanning, repeated] at continuation
     exact continuation
   case prefix_strict =>
-    rename_i nums
+    rename_i nums _ _ i₀ write₀ out₀
+    simp only [out, write, x] at repeated ⊢
     unfold LastWritten at last_written
-    have hw : write < out.size := by omega
-    have hle : last ≤ nums[i]! := by
+    have hw : write₀ < out₀.size := by omega
+    have hle : last ≤ nums[i₀]! := by
       rw [last_written.2.2.2.2.1]
       exact sortedLe_of_lt nums sorted (by omega) scanning
-    have hlt : last < nums[i]! := lt_of_le_of_ne hle (Ne.symm repeated)
+    have hlt : last < nums[i₀]! := lt_of_le_of_ne hle (Ne.symm repeated)
     unfold PrefixStrictIncreasing at prefix_strict ⊢
-    refine ⟨by simpa [Array.size_set!] using (show write + 1 ≤ out.size by omega), ?_⟩
+    refine ⟨by simpa [Array.size_set!] using (show write₀ + 1 ≤ out₀.size by omega), ?_⟩
     intro k hk
-    by_cases hb : k + 1 = write
-    · rw [hb, Array.getElem!_set!_self out write nums[i]! hw]
-      rw [Array.getElem!_set!_ne out write k nums[i]! (by omega)]
-      have hk' : k = write - 1 := by omega
+    by_cases hb : k + 1 = write₀
+    · rw [hb, Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw]
+      rw [Array.getElem!_set!_ne out₀ write₀ k nums[i₀]! (by omega)]
+      have hk' : k = write₀ - 1 := by omega
       rw [hk', ← last_written.2.2.2.2.2]
       exact hlt
-    · rw [Array.getElem!_set!_ne out write k nums[i]! (by omega)]
-      rw [Array.getElem!_set!_ne out write (k + 1) nums[i]! (by omega)]
+    · rw [Array.getElem!_set!_ne out₀ write₀ k nums[i₀]! (by omega)]
+      rw [Array.getElem!_set!_ne out₀ write₀ (k + 1) nums[i₀]! (by omega)]
       exact prefix_strict.2 k (by omega)
   case scanned_members =>
-    rename_i nums
+    rename_i nums _ _ i₀ write₀ out₀
+    simp only [out, write, i, x] at repeated ⊢
     unfold LastWritten at last_written
-    have hw : write < out.size := by omega
+    have hw : write₀ < out₀.size := by omega
     unfold ScannedMembers at scanned_members ⊢
     intro x
     rw [mem_take_succ _ _ _ scanning, scanned_members]
@@ -255,59 +259,60 @@ prove_correct removeDuplicates by
     · rintro (h | rfl)
       · rcases h with ⟨j, hj, rfl⟩
         exact ⟨j, by omega,
-          Array.getElem!_set!_ne out write j nums[i]! (by omega)⟩
-      · exact ⟨write, by omega, Array.getElem!_set!_self out write nums[i]! hw⟩
+          Array.getElem!_set!_ne out₀ write₀ j nums[i₀]! (by omega)⟩
+      · exact ⟨write₀, by omega, Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw⟩
     · rintro ⟨j, hj, hval⟩
-      by_cases hjeq : j = write
+      by_cases hjeq : j = write₀
       · subst j
         right
-        rw [Array.getElem!_set!_self out write nums[i]! hw] at hval
+        rw [Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw] at hval
         exact hval
       · left
         refine ⟨j, by omega, ?_⟩
-        rw [Array.getElem!_set!_ne out write j nums[i]! (Ne.symm hjeq)] at hval
+        rw [Array.getElem!_set!_ne out₀ write₀ j nums[i₀]! (Ne.symm hjeq)] at hval
         exact hval
   case first_occurrences =>
-    rename_i nums
+    rename_i nums _ _ i₀ write₀ out₀
+    simp only [out, write, i, x] at repeated ⊢
     unfold LastWritten at last_written
-    have hw : write < out.size := by omega
-    have hle : last ≤ nums[i]! := by
+    have hw : write₀ < out₀.size := by omega
+    have hle : last ≤ nums[i₀]! := by
       rw [last_written.2.2.2.2.1]
       exact sortedLe_of_lt nums sorted (by omega) scanning
-    have hlt : last < nums[i]! := lt_of_le_of_ne hle (Ne.symm repeated)
+    have hlt : last < nums[i₀]! := lt_of_le_of_ne hle (Ne.symm repeated)
     unfold OccursFirstBefore at first_occurrences ⊢
     rcases first_occurrences with ⟨f, hf, hmono, hfirst⟩
-    let g : Nat → Nat := fun j => if j = write then i else f j
+    let g : Nat → Nat := fun j => if j = write₀ then i₀ else f j
     refine ⟨g, ?_, ?_, ?_⟩
     · intro j hj
-      by_cases hjeq : j = write
+      by_cases hjeq : j = write₀
       · subst j
         refine ⟨?_, ?_⟩
         · simp [g]
-        · rw [Array.getElem!_set!_self out write nums[i]! hw]
+        · rw [Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw]
           simp [g]
       · have hfj := hf j (by omega)
         refine ⟨?_, ?_⟩
         · simp [g, hjeq]
           omega
-        · rw [Array.getElem!_set!_ne out write j nums[i]! (Ne.symm hjeq)]
+        · rw [Array.getElem!_set!_ne out₀ write₀ j nums[i₀]! (Ne.symm hjeq)]
           simpa [g, hjeq] using hfj.2
     · intro j k hjk hk
-      by_cases hkeq : k = write
+      by_cases hkeq : k = write₀
       · subst k
         have hfj := hf j (by omega)
-        simp [g, show j ≠ write by omega]
+        simp [g, show j ≠ write₀ by omega]
         omega
-      · have hjw : j ≠ write := by omega
+      · have hjw : j ≠ write₀ := by omega
         simp [g, hkeq, hjw]
         exact hmono j k hjk (by omega)
     · intro j hj k hk
-      by_cases hjeq : j = write
+      by_cases hjeq : j = write₀
       · subst j
-        have hki : k < i := by simpa [g] using hk
+        have hki : k < i₀ := by simpa [g] using hk
         have hki' : k < nums.size := lt_trans hki scanning
-        have hki1 : k < i - 1 ∨ k = i - 1 := by omega
-        rw [Array.getElem!_set!_self out write nums[i]! hw]
+        have hki1 : k < i₀ - 1 ∨ k = i₀ - 1 := by omega
+        rw [Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw]
         intro heq
         have hki_le : nums[k]! ≤ last := by
           rw [last_written.2.2.2.2.1]
@@ -315,17 +320,18 @@ prove_correct removeDuplicates by
           · exact sortedLe_of_lt nums sorted h (by omega)
           · subst k; exact le_rfl
         omega
-      · have hjw : j < write := by omega
+      · have hjw : j < write₀ := by omega
         have hold := hfirst j hjw k
         simp [g, hjeq] at hk
-        rw [Array.getElem!_set!_ne out write j nums[i]! (Ne.symm hjeq)]
+        rw [Array.getElem!_set!_ne out₀ write₀ j nums[i₀]! (Ne.symm hjeq)]
         exact hold hk
   case last_written =>
-    rename_i nums
+    rename_i nums _ _ i₀ write₀ out₀
+    simp only [out, write, i, x] at repeated ⊢
     unfold LastWritten at last_written ⊢
-    have hw : write < out.size := by omega
+    have hw : write₀ < out₀.size := by omega
     refine ⟨by omega, by omega, by omega, by omega, by simp, ?_⟩
-    exact (Array.getElem!_set!_self out write nums[i]! hw).symm
+    exact (Array.getElem!_set!_self out₀ write₀ nums[i₀]! hw).symm
 
 end Proof
 

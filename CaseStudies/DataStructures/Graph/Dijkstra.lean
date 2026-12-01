@@ -435,7 +435,7 @@ prove_correct dijkstra by
   velvet_vcgen [dijkstra] <;> try assumption
   · refine ⟨?_⟩
     intro child positive bounded _
-    simp at bounded
+    simp [queue] at bounded
     omega
   · exact initial _ _ _ source_valid
   · exact skip_decreases elements

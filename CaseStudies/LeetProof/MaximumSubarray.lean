@@ -116,7 +116,7 @@ prove_correct maximumSubarray by
     intro start hs
     have : start = 0 := by omega
     subst start
-    simp [rangeSum_single]
+    simp [rangeSum_single, current]
   case best_achievable =>
     exact ⟨0, 1, by omega, by omega, rangeSum_single _ 0⟩
   case best_maximal =>
@@ -125,60 +125,64 @@ prove_correct maximumSubarray by
     have hstop' : stop = 1 := by omega
     subst start
     subst stop
-    simp [rangeSum_single]
+    simp [rangeSum_single, best]
   case maximum =>
     subst i
     refine ⟨best_achievable, ?_⟩
     intro start stop h
     exact best_maximal start stop h.1 h.2
   case current_achievable =>
-    rename_i nums
-    by_cases hchoose : nums[i]! ≤ current + nums[i]!
+    rename_i nums _ _ i₀ current₀ best₀
+    simp only [i, current, x]
+    by_cases hchoose : nums[i₀]! ≤ current₀ + nums[i₀]!
     · obtain ⟨start, hs, hsum⟩ := current_achievable
       refine ⟨start, by omega, ?_⟩
       rw [rangeSum_succ _ _ _ (by omega), hsum, Int.max_eq_right hchoose]
-    · refine ⟨i, by omega, ?_⟩
+    · refine ⟨i₀, by omega, ?_⟩
       rw [rangeSum_single, Int.max_eq_left (by omega)]
   case current_maximal =>
-    rename_i nums
+    rename_i nums _ _ i₀ current₀ best₀
+    simp only [i, current, x]
     intro start hs
-    by_cases heq : start = i
+    by_cases heq : start = i₀
     · subst start
       rw [rangeSum_single]
       exact Int.le_max_left _ _
-    · have hlt : start < i := by omega
+    · have hlt : start < i₀ := by omega
       rw [rangeSum_succ _ _ _ (by omega)]
       exact Int.le_trans (Int.add_le_add_right (current_maximal start hlt) _)
         (Int.le_max_right _ _)
   case best_achievable =>
-    rename_i nums
-    let next := max nums[i]! (current + nums[i]!)
-    by_cases hbest : next ≤ best
+    rename_i nums _ _ i₀ current₀ best₀
+    simp only [i, current, best, x]
+    let next := max nums[i₀]! (current₀ + nums[i₀]!)
+    by_cases hbest : next ≤ best₀
     · obtain ⟨start, stop, hs, hstop, hsum⟩ := best_achievable
       refine ⟨start, stop, hs, by omega, ?_⟩
       simpa [next, Int.max_eq_left hbest] using hsum
-    · by_cases hchoose : nums[i]! ≤ current + nums[i]!
+    · by_cases hchoose : nums[i₀]! ≤ current₀ + nums[i₀]!
       · obtain ⟨start, hs, hsum⟩ := current_achievable
-        refine ⟨start, i + 1, by omega, by omega, ?_⟩
-        have hnext : next = current + nums[i]! := Int.max_eq_right hchoose
-        have houter : max best next = next := Int.max_eq_right (by omega)
+        refine ⟨start, i₀ + 1, by omega, by omega, ?_⟩
+        have hnext : next = current₀ + nums[i₀]! := Int.max_eq_right hchoose
+        have houter : max best₀ next = next := Int.max_eq_right (by omega)
         rw [rangeSum_succ _ _ _ (by omega), hsum, houter, hnext]
-      · refine ⟨i, i + 1, by omega, by omega, ?_⟩
-        have hnext : next = nums[i]! := Int.max_eq_left (by omega)
-        have houter : max best next = next := Int.max_eq_right (by omega)
+      · refine ⟨i₀, i₀ + 1, by omega, by omega, ?_⟩
+        have hnext : next = nums[i₀]! := Int.max_eq_left (by omega)
+        have houter : max best₀ next = next := Int.max_eq_right (by omega)
         rw [rangeSum_single, houter, hnext]
   case best_maximal =>
-    rename_i nums
+    rename_i nums _ _ i₀ current₀ best₀
+    simp only [i, current, best, x]
     intro start stop hs hstop
-    by_cases hold : stop ≤ i
+    by_cases hold : stop ≤ i₀
     · exact Int.le_trans (best_maximal start stop hs hold) (Int.le_max_left _ _)
-    · have hstop_eq : stop = i + 1 := by omega
+    · have hstop_eq : stop = i₀ + 1 := by omega
       subst stop
-      by_cases heq : start = i
+      by_cases heq : start = i₀
       · subst start
         rw [rangeSum_single]
         exact Int.le_trans (Int.le_max_left _ _) (Int.le_max_right _ _)
-      · have hlt : start < i := by omega
+      · have hlt : start < i₀ := by omega
         rw [rangeSum_succ _ _ _ (by omega)]
         apply Int.le_trans (Int.add_le_add_right (current_maximal start hlt) _)
         exact Int.le_trans (Int.le_max_right _ _) (Int.le_max_right _ _)

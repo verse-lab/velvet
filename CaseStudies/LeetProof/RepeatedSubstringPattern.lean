@@ -173,18 +173,18 @@ prove_correct repeatedSubstringPattern by
     rename_i s
     exact exit_postcondition s k found outer_sound outer_complete outer_done
   case outer_sound =>
-    rename_i s
+    rename_i s k₀
     have hj : j = s.size := by
       cases inner_done with
       | inl h => exact h
       | inr h => simp [matched] at h
-    have hm : ∀ m, k ≤ m → m < s.size →
-        s[m]! = s[m % k]! := by
+    have hm : ∀ m, k₀ ≤ m → m < s.size →
+        s[m]! = s[m % k₀]! := by
       intro m hkm hmn
       have hmj : m < j := by rw [hj]; exact hmn
       exact inner_match matched m hkm hmj
-    exact ⟨k, by omega, inner_k_bound.2.1, inner_k_bound.2.2,
-      period_matches_all s k hm⟩
+    exact ⟨k₀, by omega, inner_k_bound.2.1, inner_k_bound.2.2,
+      period_matches_all s k₀ hm⟩
 
 end Proof
 

@@ -19,34 +19,34 @@ theorem countState_explicit : countState.spec_triple := by
   unfold countState.spec_triple
   velvet_vcgen [countState]
   case state_tracks =>
-    rename_i n s
+    rename_i n _
     show
       0 ≤ n
     grind
   case ensures1 =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      i = n ∧ s_1 = n
+      i = n ∧ s = n
     grind
   case by_remaining =>
-    rename_i n s s_1
+    rename_i n _ i₀ _
     show
-      n - (i + 1) < n - i
+      n - i < n - i₀
     grind
   case state_tracks =>
-    rename_i n s s_1
+    rename_i n _ _ _
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case state_tracks =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      s_1 = i ∧ i ≤ n
+      s = i ∧ i ≤ n
     grind
   case state_done =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      i = n ∧ s_1 = n
+      i = n ∧ s = n
     grind
 
 theorem boundedIncrement_explicit (limit : Nat) :
@@ -81,17 +81,17 @@ theorem countRange_explicit (n : Nat) :
       count = n
     grind
   case vc4 =>
-    rename_i s s_1
+    rename_i s
     show
-      s_1 = n
+      s = n
     grind
   case count_tracks =>
     show
-      i + 1 = next ∧ i + 1 = next
+      count = next ∧ count = next
     grind
   case count_done =>
     show
-      i + 1 = n ∧ i + 1 = n
+      count = n ∧ count = n
     grind
 
 theorem checkedAdd_explicit : checkedAdd.spec_triple := by
@@ -107,34 +107,34 @@ theorem countUnlessBlocked_explicit : countUnlessBlocked.spec_triple := by
   unfold countUnlessBlocked.spec_triple
   velvet_vcgen [countUnlessBlocked]
   case progress =>
-    rename_i target blocked s
+    rename_i target _ _
     show
       0 ≤ target
     grind
   case ensures1 =>
-    rename_i target blocked s s_1
+    rename_i target _ _ s
     show
-      i = target ∧ s_1 = target
+      i = target ∧ s = target
     grind
   case remaining =>
-    rename_i target blocked s s_1
+    rename_i target _ _ i₀ _
     show
-      target - (i + 1) < target - i
+      target - i < target - i₀
     grind
   case progress =>
-    rename_i target blocked s s_1
+    rename_i target _ _ _ _
     show
-      i + 1 ≤ target
+      i ≤ target
     grind
   case progress =>
-    rename_i target blocked s s_1
+    rename_i target _ _ s
     show
-      s_1 = i ∧ i ≤ target
+      s = i ∧ i ≤ target
     grind
   case reached_target =>
-    rename_i target blocked s s_1
+    rename_i target _ _ s
     show
-      i = target ∧ s_1 = target
+      i = target ∧ s = target
     grind
 
 theorem countToReaderLimit_explicit :
@@ -150,33 +150,33 @@ theorem countToReaderLimit_explicit :
       start ≤ limit
     grind
   case vc3 =>
-    rename_i a s s_1
+    rename_i s
     show
-      i = s_1
+      i = s
     grind
   case vc4 =>
-    rename_i a s s_1
+    rename_i s₀ s₁
     show
-      s = s_1
+      s₀ = s₁
     grind
-  case reader_remaining =>
+  case reader_remaining i₀ _ _ =>
     show
-      limit - (i + 1) < limit - i
-    grind
-  case reader_progress =>
-    rename_i a s s_1
-    show
-      s_1 = limit ∧ i + 1 ≤ limit
+      limit - i < limit - i₀
     grind
   case reader_progress =>
-    rename_i a s s_1
+    rename_i s
     show
-      s_1 = limit ∧ s = i ∧ i ≤ limit
+      s = limit ∧ i ≤ limit
+    grind
+  case reader_progress =>
+    rename_i s₀ s₁
+    show
+      s₁ = limit ∧ s₀ = i ∧ i ≤ limit
     grind
   case reader_done =>
-    rename_i a s s_1
+    rename_i s₀ s₁
     show
-      s_1 = limit ∧ i = limit ∧ s = limit
+      s₁ = limit ∧ i = limit ∧ s₀ = limit
     grind
 
 theorem countToReaderLimitMethod_explicit : countToReaderLimitMethod.spec_triple := by
@@ -190,15 +190,15 @@ theorem addToReaderLimit_explicit :
   velvet_vcgen [addToReaderLimit]
   all_goals try simp_all [triangular]
   all_goals try simp_all
-  case accumulated_sum =>
+  case accumulated_sum i₀ _ =>
     show
-      initial + triangular i + (i + 1) = initial + (triangular i + (i + 1)) ∧ i + 1 ≤ limit
+      initial + triangular i₀ + (i₀ + 1) = initial + triangular i ∧ i ≤ limit
     constructor
-    · simp [Nat.add_assoc]
+    · simp [i, triangular, Nat.add_assoc]
     · omega
-  case additions_remaining =>
+  case additions_remaining i₀ _ =>
     show
-      limit - (i + 1) < limit - i
+      limit - i < limit - i₀
     grind
   case all_added =>
     show
@@ -209,29 +209,29 @@ theorem countStatePartial_explicit : countStatePartial.spec_triple := by
   unfold countStatePartial.spec_triple
   velvet_vcgen [countStatePartial]
   case state_tracks =>
-    rename_i n s
+    rename_i n _
     show
       0 ≤ n
     grind
   case ensures1 =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      i = n ∧ s_1 = n
+      i = n ∧ s = n
     grind
   case state_tracks =>
-    rename_i n s s_1
+    rename_i n _ _ _
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case state_tracks =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      s_1 = i ∧ i ≤ n
+      s = i ∧ i ≤ n
     grind
   case state_done =>
-    rename_i n s s_1
+    rename_i n _ s
     show
-      i = n ∧ s_1 = n
+      i = n ∧ s = n
     grind
 
 end Velvet.Examples.StateT

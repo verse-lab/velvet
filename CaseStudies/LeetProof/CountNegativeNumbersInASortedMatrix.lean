@@ -263,16 +263,16 @@ theorem step_nonneg_correct
 prove_correct countNegatives by
   velvet_vcgen [countNegatives, postcondition] with try finish
   case inv_accounting =>
-    simp [negCount]
+    simp [negCount, m, n]
   case count_correct =>
     rename_i grid
     exact exit_correct grid cnt i j inv_accounting scanning
   case inv_accounting =>
-    rename_i grid
-    exact step_neg_correct grid valid.2.1 cnt i j bounds.1 scanning.1 scanning.2 is_neg inv_accounting
+    rename_i grid cnt₀
+    exact step_neg_correct grid valid.2.1 cnt₀ i j bounds.1 scanning.1 scanning.2 is_neg inv_accounting
   case inv_accounting =>
-    rename_i grid
-    exact step_nonneg_correct grid valid.2.2 cnt i j bounds.1 scanning.1 scanning.2 is_neg inv_accounting
+    rename_i grid j₀
+    exact step_nonneg_correct grid valid.2.2 cnt i j₀ bounds.1 scanning.1 scanning.2 is_neg inv_accounting
 
 end Proof
 

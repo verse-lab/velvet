@@ -144,44 +144,51 @@ theorem popcountUpTo_recurrence (n i : Nat) (hi_le : i ≤ n) :
 
 prove_correct countingBits by
   velvet_vcgen [countingBits, postcondition]
-  case res_size => simp
-  case i_bounds => simp
+  case res_size => simp [res]
+  case i_bounds => simp [res]
   case prefix_correct =>
     intro k hk
     have hk0 : k = 0 := by omega
     subst hk0
-    simp [popcountUpTo_zero_val]
+    simp [res, popcountUpTo_zero_val]
   case count_correct =>
-    rename_i n
+    rename_i n _
     subst done
     unfold postcondition
     refine ⟨res_size, ?_⟩
     intro k hk
     exact prefix_correct k (by omega)
   case remaining =>
-    have : (res.set! i (res[i / 2]! + i % 2)).size = res.size := Array.size_set! res i (res[i / 2]! + i % 2)
+    rename_i n _ res₀ i₀
+    have : res.size = res₀.size := Array.size_set! res₀ i₀ v
+    have : i = i₀ + 1 := rfl
     omega
   case res_size =>
-    have : (res.set! i (res[i / 2]! + i % 2)).size = res.size := Array.size_set! res i (res[i / 2]! + i % 2)
+    rename_i n _ res₀ i₀
+    have : res.size = res₀.size := Array.size_set! res₀ i₀ v
     omega
   case i_bounds =>
-    have : (res.set! i (res[i / 2]! + i % 2)).size = res.size := Array.size_set! res i (res[i / 2]! + i % 2)
+    rename_i n _ res₀ i₀
+    have : res.size = res₀.size := Array.size_set! res₀ i₀ v
+    have : i = i₀ + 1 := rfl
     omega
   case prefix_correct =>
-    rename_i n
+    rename_i n _ res₀ i₀
     intro k hk
-    by_cases hki : k = i
+    simp only [i] at hk
+    simp only [res, v, half, bit]
+    by_cases hki : k = i₀
     · subst hki
-      have hk_bound : k < res.size := scanning
+      have hk_bound : k < res₀.size := scanning
       have hk_le : k ≤ n := by omega
       have hhalf_lt : k / 2 < k := by omega
-      have hhalf_val : res[k / 2]! = popcountUpTo (n + 1) (k / 2) := prefix_correct (k / 2) hhalf_lt
+      have hhalf_val : res₀[k / 2]! = popcountUpTo (n + 1) (k / 2) := prefix_correct (k / 2) hhalf_lt
       have hrec : popcountUpTo (n + 1) k = popcountUpTo (n + 1) (k / 2) + k % 2 :=
         popcountUpTo_recurrence n k hk_le
-      rw [Array.getElem!_set!_self res k (res[k / 2]! + k % 2) hk_bound]
+      rw [Array.getElem!_set!_self res₀ k (res₀[k / 2]! + k % 2) hk_bound]
       rw [hhalf_val, hrec]
-    · have hne : i ≠ k := Ne.symm hki
-      rw [Array.getElem!_set!_ne res i k (res[i / 2]! + i % 2) hne]
+    · have hne : i₀ ≠ k := Ne.symm hki
+      rw [Array.getElem!_set!_ne res₀ i₀ k (res₀[i₀ / 2]! + i₀ % 2) hne]
       exact prefix_correct k (by omega)
   case res_size => exact res_size
   case i_bounds => exact i_bounds

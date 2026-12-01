@@ -332,28 +332,30 @@ theorem firstUniqueCharIndex_correct (s : Array Char) (hpre : precondition s) :
 prove_correct firstUniqChar by
   velvet_vcgen [firstUniqChar, postcondition] with try finish
   case count_continuation =>
-    rename_i s
-    have : countStep counts s[i]! = counts.set! s[i]!.toNat (counts[s[i]!.toNat]! + 1) := by
-      simp [countStep, in_ascii]
+    rename_i s _ counts₀ i₀
+    have : countStep counts₀ s[i₀]! = counts₀.set! s[i₀]!.toNat (counts₀[s[i₀]!.toNat]! + 1) := by
+      simp [countStep, show s[i₀]!.toNat < 128 from in_ascii]
+    show countGo s (i₀ + 1) (counts₀.set! s[i₀]!.toNat (counts₀[s[i₀]!.toNat]! + 1)) = _
     rw [← this]
     rw [countGo.eq_def] at count_continuation
     simp only [counting, ↓reduceIte] at count_continuation
     exact count_continuation
   case count_continuation =>
-    rename_i s
-    have : countStep counts s[i]! = counts := by
-      simp [countStep, in_ascii]
+    rename_i s _ i₀
+    have : countStep counts s[i₀]! = counts := by
+      simp [countStep, show ¬s[i₀]!.toNat < 128 from in_ascii]
+    show countGo s (i₀ + 1) counts = _
     rw [← this]
     rw [countGo.eq_def] at count_continuation
     simp only [counting, ↓reduceIte] at count_continuation
     exact count_continuation
   case search_continuation =>
-    rename_i s
+    rename_i s _
     rw [countGo.eq_def] at count_continuation
     simp [counted] at count_continuation
     simp [firstUniqueCharIndex, ← count_continuation]
   case search_ans =>
-    rename_i s
+    rename_i s _ _ _
     have hsearch := search_continuation searching.2
     rw [findFirstGo.eq_def] at hsearch
     have hcond : s[j]!.toNat < 128 ∧ counts[s[j]!.toNat]! = 1 := ⟨in_ascii2, uniq⟩
@@ -361,25 +363,25 @@ prove_correct firstUniqChar by
     simp [searching.1, hcond] at hsearch
     exact hsearch
   case search_continuation =>
-    rename_i s
+    rename_i s _ _ j₀
     intro _
     have hsearch := search_continuation searching.2
     rw [findFirstGo.eq_def] at hsearch
-    have hcond : ¬ (s[j]!.toNat < 128 ∧ counts[s[j]!.toNat]! = 1) := fun ⟨_, h1⟩ => uniq h1
-    rw [getElem!_pos s j searching.1] at hcond
+    have hcond : ¬ (s[j₀]!.toNat < 128 ∧ counts[s[j₀]!.toNat]! = 1) := fun ⟨_, h1⟩ => uniq h1
+    rw [getElem!_pos s j₀ searching.1] at hcond
     simp [searching.1, hcond] at hsearch
     exact hsearch
   case search_continuation =>
-    rename_i s
+    rename_i s _ _ j₀
     intro _
     have hsearch := search_continuation searching.2
     rw [findFirstGo.eq_def] at hsearch
-    have hcond : ¬ (s[j]!.toNat < 128 ∧ counts[s[j]!.toNat]! = 1) := fun ⟨h0, _⟩ => in_ascii2 h0
-    rw [getElem!_pos s j searching.1] at hcond
+    have hcond : ¬ (s[j₀]!.toNat < 128 ∧ counts[s[j₀]!.toNat]! = 1) := fun ⟨h0, _⟩ => in_ascii2 h0
+    rw [getElem!_pos s j₀ searching.1] at hcond
     simp [searching.1, hcond] at hsearch
     exact hsearch
   case first_uniq =>
-    rename_i s
+    rename_i s _ _
     cases done_search with
     | inl hj =>
       by_cases hf : found = true

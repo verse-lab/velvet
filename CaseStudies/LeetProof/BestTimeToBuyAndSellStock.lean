@@ -170,26 +170,26 @@ prove_correct maxProfit by
   case maximum_profit =>
     exact small_postcondition _ small
   case maximum_profit =>
-    rename_i prices
+    rename_i prices _
     exact exit_postcondition prices best i small best_upper_prefix best_witness_prefix done
   case best_upper_prefix =>
-    rename_i prices
-    exact step_upper_new_best prices minPrice best i better best_upper_prefix minPrice_is_min
+    rename_i prices _ i₀
+    exact step_upper_new_best prices minPrice best i₀ better best_upper_prefix minPrice_is_min
   case best_witness_prefix =>
-    rename_i prices
-    exact step_witness_new_best prices minPrice i minPrice_witness
+    rename_i prices _ i₀
+    exact step_witness_new_best prices minPrice i₀ minPrice_witness
   case best_upper_prefix =>
-    rename_i prices
-    exact step_upper_keep_best prices minPrice best i better best_upper_prefix minPrice_is_min
+    rename_i prices _ i₀
+    exact step_upper_keep_best prices minPrice best i₀ better best_upper_prefix minPrice_is_min
   case best_witness_prefix =>
-    rename_i prices
-    exact step_witness_keep_best prices minPrice best i better minPrice_witness best_witness_prefix bounds.1
+    rename_i prices _ i₀
+    exact step_witness_keep_best prices minPrice best i₀ better minPrice_witness best_witness_prefix bounds.1
   case best_upper_prefix =>
-    rename_i prices
-    exact step_upper_keep_best prices minPrice best i better best_upper_prefix minPrice_is_min
+    rename_i prices _ i₀
+    exact step_upper_keep_best prices minPrice best i₀ better best_upper_prefix minPrice_is_min
   case best_witness_prefix =>
-    rename_i prices
-    exact step_witness_keep_best prices minPrice best i better minPrice_witness best_witness_prefix bounds.1
+    rename_i prices _ i₀
+    exact step_witness_keep_best prices minPrice best i₀ better minPrice_witness best_witness_prefix bounds.1
 
 end Proof
 

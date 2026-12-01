@@ -287,56 +287,59 @@ prove_correct isLongPressedName by
       simp only [hok', Bool.false_eq_true, ↓reduceIte] at continuation
       simp only [hok', Bool.false_and, continuation.symm]
   case continuation =>
-    rename_i name typed
+    rename_i name typed ni₀ ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have heq : (typed[ti]! = name[ni]!) ↔ True := by
-      simp [show typed[ti]! = name[ni]! by simpa using if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have heq : (typed[ti₀]! = name[ni₀]!) ↔ True := by
+      simp [show typed[ti₀]! = name[ni₀]! by simpa using if_cond_2]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, heq, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[ni]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[ni]! from fun h => by simp [h] at if_cond_2]
-    have hlong : (0 < ni ∧ typed[ti]! = name[ni - 1]!) ↔ True := by
-      have : 0 < ni ∧ typed[ti]! = name[ni - 1]! := by simpa using if_cond_3
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[ni]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[ni]! from fun h => by simp [t, h] at if_cond_2]
+    have hlong : (0 < ni ∧ typed[ti₀]! = name[ni - 1]!) ↔ True := by
+      have : 0 < ni ∧ typed[ti₀]! = name[ni - 1]! := by simpa using if_cond_3
       simp [this]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, hlong, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[ni]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[ni]! from fun h => by simp [h] at if_cond_2]
-    have hnot_long : (0 < ni ∧ typed[ti]! = name[ni - 1]!) ↔ False := by
-      simp [show ¬(0 < ni ∧ typed[ti]! = name[ni - 1]!) from fun h => by simp [h.1, h.2] at if_cond_3]
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[ni]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[ni]! from fun h => by simp [t, h] at if_cond_2]
+    have hnot_long : (0 < ni ∧ typed[ti₀]! = name[ni - 1]!) ↔ False := by
+      simp [show ¬(0 < ni ∧ typed[ti₀]! = name[ni - 1]!) from fun h => by simp [t, h.1, h.2] at if_cond_3]
     simp only [hok, ↓reduceIte] at continuation
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, hnot_long, ↓reduceIte]
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have heq : (typed[ti]! = name[name.size - 1]!) ↔ True := by
-      simp [show typed[ti]! = name[name.size - 1]! by simpa using if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have heq : (typed[ti₀]! = name[name.size - 1]!) ↔ True := by
+      simp [show typed[ti₀]! = name[name.size - 1]! by simpa using if_cond_2]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, heq, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[name.size - 1]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[name.size - 1]! from fun h => by simp [h] at if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[name.size - 1]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[name.size - 1]! from fun h => by simp [t, h] at if_cond_2]
     simp only [hok, ↓reduceIte] at continuation
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]

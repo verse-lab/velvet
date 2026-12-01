@@ -188,22 +188,22 @@ prove_correct twoSum by
     rename_i numbers target
     exact initial_witness_in_window numbers target valid
   case matches_unique_pair =>
-    rename_i numbers target
+    rename_i numbers target _
     exact exit_satisfies_postcondition numbers target valid l r found ansL ansR found_witness witness_in_window done
   case found_witness =>
     exact ⟨scanning.1, r_lt_size, sum_eq⟩
   case witness_in_window =>
-    rename_i numbers target
+    rename_i numbers target _ l₀
     intro _
     obtain ⟨wL, wR, hw, hlw, hwr⟩ := witness_in_window scanning.2
-    have hstep := step_left_preserves_witness numbers target valid.2.1 l r r_lt_size wL wR hw hlw hwr sum_lt
+    have hstep := step_left_preserves_witness numbers target valid.2.1 l₀ r r_lt_size wL wR hw hlw hwr sum_lt
     exact ⟨wL, wR, hw, hstep.1, hstep.2⟩
   case witness_in_window =>
-    rename_i numbers target
+    rename_i numbers target _ r₀
     intro _
     obtain ⟨wL, wR, hw, hlw, hwr⟩ := witness_in_window scanning.2
-    have hgt : target < numbers[l]! + numbers[r]! := by omega
-    have hstep := step_right_preserves_witness numbers target valid.2.1 l r wL wR hw hlw hwr hgt
+    have hgt : target < numbers[l]! + numbers[r₀]! := by omega
+    have hstep := step_right_preserves_witness numbers target valid.2.1 l r₀ wL wR hw hlw hwr hgt
     exact ⟨wL, wR, hw, hstep.1, hstep.2⟩
 
 end Proof

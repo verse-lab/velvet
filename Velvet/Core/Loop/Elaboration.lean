@@ -254,7 +254,10 @@ private meta def elabLoop (dec : DoElemCont) (body : TSyntax ``Lean.Parser.Term.
       }
     enterLoopBody breakCont continueCont returnCont do
     -- Elaborate the loop body, which must have result type `PUnit`, just like the whole loop.
-    elabDoSeq body { dec with k := continueCont, kind := .duplicable }
+    let body ← elabDoSeq body { dec with k := continueCont, kind := .duplicable }
+    -- A pending instance would be abstracted over the loop variables, making their `have`s `let`s.
+    Term.synthesizeSyntheticMVars (postpone := .yes)
+    instantiateMVars body
 
   let forIn ← mkLoop
     { init := preS, body, σ, statePat := ← mkStatePat loopMutVars,

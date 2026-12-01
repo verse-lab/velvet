@@ -441,7 +441,7 @@ theorem collectGo_step_exit (nums : Array Int) (pivot : Int) (i : Nat) (lt eq gt
 prove_correct pivotArray by
   velvet_vcgen [pivotArray, postcondition]
   · omega
-  · rename_i nums pivot
+  · rename_i nums pivot _ _ _
     have h_exit := collectGo_step_exit nums pivot i lt eq gt (by omega)
     rw [h_exit] at continuation
     have h_eq : lt ++ eq ++ gt = pivotArrayPure nums pivot := by
@@ -451,19 +451,19 @@ prove_correct pivotArray by
     exact pivotArrayPure_postcondition nums pivot
   · omega
   · omega
-  · rename_i nums pivot
+  · rename_i nums pivot _ _ _ lt₀ i₀
     rw [← continuation]
-    rw [collectGo_step_lt nums pivot i lt eq gt collecting is_lt]
+    rw [collectGo_step_lt nums pivot i₀ lt₀ eq gt collecting is_lt]
   · omega
   · omega
-  · rename_i nums pivot
+  · rename_i nums pivot _ _ _ eq₀ i₀
     rw [← continuation]
-    rw [collectGo_step_eq nums pivot i lt eq gt collecting is_lt is_eq]
+    rw [collectGo_step_eq nums pivot i₀ lt eq₀ gt collecting is_lt is_eq]
   · omega
   · omega
-  · rename_i nums pivot
+  · rename_i nums pivot _ _ _ gt₀ i₀
     rw [← continuation]
-    rw [collectGo_step_gt nums pivot i lt eq gt collecting is_lt is_eq]
+    rw [collectGo_step_gt nums pivot i₀ lt eq gt₀ collecting is_lt is_eq]
   · omega
   · exact continuation
   · omega

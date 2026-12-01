@@ -1012,7 +1012,7 @@ prove_correct partitionLabels by
     apply (arrayPostcondition_eq _ _).mp
     exact partitionLabels_empty _ (by simpa using if_cond)
   case max_parts =>
-    rename_i s
+    rename_i s _ _
     have hi : i = s.size :=
       Nat.le_antisymm build_bounds (Nat.le_of_not_gt building_last)
     subst i
@@ -1031,20 +1031,20 @@ prove_correct partitionLabels by
   case update_model =>
     rfl
   case update_model =>
-    simp_all [updateRun]
+    simp_all [accRev, updateRun]
   case update_model =>
-    simp_all [updateRun]
+    simp_all [accRev, updateRun]
   case build_model =>
-    simp_all [lastMapPrefix_succ, updateRun, updateAll]
+    simp_all [lastMap, i, c, lastMapPrefix_succ, updateRun, updateAll]
   case build_model =>
-    simp_all [lastMapPrefix_succ, updateRun, updateAll]
+    simp_all [lastMap, i, c, lastMapPrefix_succ, updateRun, updateAll]
   case lookup_model =>
     rfl
   case lookup_model =>
-    simp_all [lookupRun]
+    simp_all [entries, lookupRun]
   case scan_model =>
-    rename_i s
-    have hlast : lastJ = getLast lastMap s[j]! j := by
+    rename_i s _ _ resRev₀ start₀ j₀
+    have hlast : lastJ = getLast lastMap s[j₀]! j₀ := by
       have he : entries = [] := by simpa using lookup_last
       subst entries
       simpa [lookupRun, getLast] using lookup_model
@@ -1054,8 +1054,8 @@ prove_correct partitionLabels by
     rw [← hlast, hm, ite_eq_left closes] at scan_model
     simpa using scan_model
   case scan_model =>
-    rename_i s
-    have hlast : lastJ = getLast lastMap s[j]! j := by
+    rename_i s _ _ j₀
+    have hlast : lastJ = getLast lastMap s[j₀]! j₀ := by
       have he : entries = [] := by simpa using lookup_last
       subst entries
       simpa [lookupRun, getLast] using lookup_model
@@ -1065,8 +1065,8 @@ prove_correct partitionLabels by
     rw [← hlast, hm, ite_eq_right closes] at scan_model
     exact scan_model
   case scan_model =>
-    rename_i s
-    have hlast : lastJ = getLast lastMap s[j]! j := by
+    rename_i s _ _ resRev₀ start₀ j₀
+    have hlast : lastJ = getLast lastMap s[j₀]! j₀ := by
       have he : entries = [] := by simpa using lookup_last
       subst entries
       simpa [lookupRun, getLast] using lookup_model
@@ -1076,8 +1076,8 @@ prove_correct partitionLabels by
     rw [← hlast, hm, ite_eq_left closes] at scan_model
     simpa using scan_model
   case scan_model =>
-    rename_i s
-    have hlast : lastJ = getLast lastMap s[j]! j := by
+    rename_i s _ _ j₀
+    have hlast : lastJ = getLast lastMap s[j₀]! j₀ := by
       have he : entries = [] := by simpa using lookup_last
       subst entries
       simpa [lookupRun, getLast] using lookup_model

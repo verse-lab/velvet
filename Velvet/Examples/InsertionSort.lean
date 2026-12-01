@@ -56,6 +56,6 @@ prove_correct insertionSort by
   all_goals
     intro i j hij hj hjm
     have := inner_sorted i j
-    have := inner_sorted i (mind - 1)
-    have := inner_sorted (mind - 1) j
+    have := inner_sorted i mind
+    have := inner_sorted mind j
     grind

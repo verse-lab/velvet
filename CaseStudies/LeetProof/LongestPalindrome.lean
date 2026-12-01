@@ -519,81 +519,97 @@ prove_correct longestPalindrome by
   velvet_vcgen [longestPalindrome]
   all_goals simp_all [pairSumKeys, oddInKeys] <;> try omega
   case pairs_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    have hnew : s.toList[i]?.getD 'A' ∉ s.toList.take i := by
+    rename_i s pairCount₀ i₀
+    simp only [n] at scanning count_scanned
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    have hnew : s.toList[i₀]?.getD 'A' ∉ s.toList.take i₀ := by
       rw [mem_take_iff_getD _ _ _ (by omega)]
       rintro ⟨p, hp, heq⟩
       apply seen_checked p hp
-      simpa [array_getElem?_getD s p (by omega), array_getElem?_getD s i (by omega),
-        getElem!_pos s i scanning] using heq
-    simpa [pairSumKeys, array_getElem?_getD s i (by omega), toList_take_size,
-      getElem!_pos s i scanning] using
-      (pairSum_take_succ_new s.toList i hi hnew).symm
+      simpa [c, array_getElem?_getD s p (by omega), array_getElem?_getD s i₀ (by omega),
+        getElem!_pos s i₀ scanning] using heq
+    simpa [pairCount, i, c, pairs_scanned, count_scanned, pairSumKeys,
+      array_getElem?_getD s i₀ (by omega), toList_take_size,
+      getElem!_pos s i₀ scanning] using
+      (pairSum_take_succ_new s.toList i₀ hi hnew).symm
   case odd_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    refine ⟨s[i]!, ?_, ?_⟩
-    rw [take_succ_getD s.toList i hi]
-    simp [array_getElem?_getD s i (by omega)]
-    simpa [toList_take_size, getElem!_pos s i scanning] using if_cond_1
+    rename_i s pairCount₀ i₀
+    simp only [n] at scanning if_cond_1
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    refine ⟨s[i₀]!, ?_, ?_⟩
+    simp only [i]
+    rw [take_succ_getD s.toList i₀ hi]
+    simp [array_getElem?_getD s i₀ (by omega)]
+    simpa [c, toList_take_size, getElem!_pos s i₀ scanning] using if_cond_1
   case pairs_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    have hnew : s.toList[i]?.getD 'A' ∉ s.toList.take i := by
+    rename_i s pairCount₀ i₀
+    simp only [n] at scanning count_scanned
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    have hnew : s.toList[i₀]?.getD 'A' ∉ s.toList.take i₀ := by
       rw [mem_take_iff_getD _ _ _ (by omega)]
       rintro ⟨p, hp, heq⟩
       apply seen_checked p hp
-      simpa [array_getElem?_getD s p (by omega), array_getElem?_getD s i (by omega),
-        getElem!_pos s i scanning] using heq
-    simpa [pairSumKeys, array_getElem?_getD s i (by omega), toList_take_size,
-      getElem!_pos s i scanning] using
-      (pairSum_take_succ_new s.toList i hi hnew).symm
+      simpa [c, array_getElem?_getD s p (by omega), array_getElem?_getD s i₀ (by omega),
+        getElem!_pos s i₀ scanning] using heq
+    simpa [pairCount, i, c, pairs_scanned, count_scanned, pairSumKeys,
+      array_getElem?_getD s i₀ (by omega), toList_take_size,
+      getElem!_pos s i₀ scanning] using
+      (pairSum_take_succ_new s.toList i₀ hi hnew).symm
   case odd_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    have hnew : s.toList[i]?.getD 'A' ∉ s.toList.take i := by
+    rename_i s pairCount₀ i₀
+    simp only [n] at scanning if_cond_1
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    have hnew : s.toList[i₀]?.getD 'A' ∉ s.toList.take i₀ := by
       rw [mem_take_iff_getD _ _ _ (by omega)]
       rintro ⟨p, hp, heq⟩
       apply seen_checked p hp
-      simpa [array_getElem?_getD s p (by omega), array_getElem?_getD s i (by omega),
-        getElem!_pos s i scanning] using heq
-    simpa [oddInKeys, array_getElem?_getD s i (by omega), toList_take_size,
-      getElem!_pos s i scanning, if_cond_1] using
-      (odd_take_succ_new s.toList i hi hnew).symm
+      simpa [c, array_getElem?_getD s p (by omega), array_getElem?_getD s i₀ (by omega),
+        getElem!_pos s i₀ scanning] using heq
+    simp [c, toList_take_size, getElem!_pos s i₀ scanning] at if_cond_1
+    simpa [i, c, oddInKeys, array_getElem?_getD s i₀ (by omega), toList_take_size,
+      getElem!_pos s i₀ scanning, if_cond_1] using
+      (odd_take_succ_new s.toList i₀ hi hnew).symm
   case count_scanned =>
+    rename_i s cnt₀ j₀
+    simp only [j]
     rw [List.take_add_one]
     rw [toList_getElem?_eq_some _ _ counting]
-    simp [if_cond_1]
+    simp [cnt, count_scanned, ← getElem!_pos s j₀ counting, if_cond_1]
   case count_scanned =>
+    rename_i s j₀
+    simp only [j]
     rw [List.take_add_one]
     rw [toList_getElem?_eq_some _ _ counting]
-    simp [List.count_cons, beq_false_of_ne if_cond_1]
+    simp [← getElem!_pos s j₀ counting, if_cond_1]
   case pairs_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    have hold : s.toList[i]?.getD 'A' ∈ s.toList.take i := by
+    rename_i s i₀
+    simp only [n] at scanning
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    have hold : s.toList[i₀]?.getD 'A' ∈ s.toList.take i₀ := by
       rw [mem_take_iff_getD _ _ _ (by omega)]
       rcases seen_checked with ⟨p, hp, heq⟩
-      exact ⟨p, hp, by simpa [array_getElem?_getD s p (by omega),
-        array_getElem?_getD s i (by omega), getElem!_pos s i scanning] using heq⟩
-    simpa [pairSumKeys] using (pairSum_take_succ_old s.toList i hi hold).symm
+      exact ⟨p, hp, by simpa [c, array_getElem?_getD s p (by omega),
+        array_getElem?_getD s i₀ (by omega), getElem!_pos s i₀ scanning] using heq⟩
+    simpa [i, pairSumKeys] using (pairSum_take_succ_old s.toList i₀ hi hold).symm
   case odd_scanned =>
-    rename_i s
-    have hi : i < s.toList.length := by simpa using scanning
-    have hold : s.toList[i]?.getD 'A' ∈ s.toList.take i := by
+    rename_i s i₀
+    simp only [n] at scanning
+    have hi : i₀ < s.toList.length := by simpa using scanning
+    have hold : s.toList[i₀]?.getD 'A' ∈ s.toList.take i₀ := by
       rw [mem_take_iff_getD _ _ _ (by omega)]
       rcases seen_checked with ⟨p, hp, heq⟩
-      exact ⟨p, hp, by simpa [array_getElem?_getD s p (by omega),
-        array_getElem?_getD s i (by omega), getElem!_pos s i scanning] using heq⟩
-    simpa [oddInKeys] using (odd_take_succ_old s.toList i hi hold).symm
+      exact ⟨p, hp, by simpa [c, array_getElem?_getD s p (by omega),
+        array_getElem?_getD s i₀ (by omega), getElem!_pos s i₀ scanning] using heq⟩
+    simpa [i, oddInKeys] using (odd_take_succ_old s.toList i₀ hi hold).symm
   case did_see =>
-    exact ⟨k, by omega, if_cond⟩
+    rename_i k₀
+    exact ⟨k₀, by omega, if_cond⟩
   case no_seen =>
+    rename_i k₀
     intro p hp
-    by_cases hpk : p < k
+    by_cases hpk : p < k₀
     · exact no_seen p hpk
-    · have : p = k := by omega
+    · have : p = k₀ := by omega
       simpa [this] using if_cond
   case seen_checked =>
     constructor
@@ -612,7 +628,7 @@ prove_correct longestPalindrome by
   case max_len =>
     rename_i s
     have hcorrect := maxPalindromeLen_correct s.toList
-    simpa [postcondition, maxPalindromeLen, pairsCount, hasOddCount,
+    simpa [n, postcondition, maxPalindromeLen, pairsCount, hasOddCount,
       List.any_eq_true, toList_take_size] using hcorrect
 
 end Proof

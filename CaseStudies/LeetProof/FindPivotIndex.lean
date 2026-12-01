@@ -240,20 +240,20 @@ prove_correct pivotIndex by
   case left_sum =>
     exact (arraySumRange_zero_zero _).symm
   case pivot =>
-    rename_i nums
+    rename_i nums _
     exact exit_postcondition nums ans i found ans_neg_one no_pivot_before found_pivot done
   case found_pivot =>
-    rename_i nums
+    rename_i nums _ _
     obtain ⟨h1, -, h3⟩ :=
       step_found_pivot nums left i found scanning.1 scanning.2 left_sum no_pivot_before is_pivot
     exact ⟨h1, h3⟩
   case left_sum =>
-    rename_i nums
-    exact step_left_sum nums left i scanning.1 left_sum
+    rename_i nums _ left₀ i₀
+    exact step_left_sum nums left₀ i₀ scanning.1 left_sum
   case no_pivot_before =>
-    rename_i nums
+    rename_i nums _ left₀ i₀
     intro _
-    exact step_no_pivot_before nums left i found scanning.1 scanning.2 left_sum no_pivot_before is_pivot
+    exact step_no_pivot_before nums left₀ i₀ found scanning.1 scanning.2 left_sum no_pivot_before is_pivot
 
 end Proof
 

@@ -488,10 +488,7 @@ def wpLet? (scope : Scope) (goal : MVarId) (info : WPApp) :
   let .letE name type val body nondep := info.prog.getAppFn | return none
   let appArgs := info.prog.getAppRevArgs
   let val ← reduceHead val
-  -- Velvet substitutes a head `let`, keeping only the join points that `+jp` registers.
-  let isRegisteredJP := appArgs.isEmpty && (← read).useJP && Lean.Elab.Tactic.Do.isJP name &&
-    val.isLambda
-  if isDuplicable val || !isRegisteredJP then
+  if isDuplicable val then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     let body' ← Sym.instantiateRevBetaS body #[val]
     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])

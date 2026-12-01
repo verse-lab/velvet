@@ -254,7 +254,7 @@ prove_correct findLengthOfShortestSubarray by
     rw [hsz] at hi
     omega
   · -- Goal 2: already_sorted : r = 0
-    rename_i arr
+    rename_i arr _
     unfold postcondition
     refine ⟨⟨0, 0, ?_, rfl⟩, fun _ _ _ => by omega⟩
     apply validRemoval_of_split arr 0 0 (by omega) (by omega) (fun _ h => by omega)
@@ -264,11 +264,11 @@ prove_correct findLengthOfShortestSubarray by
     · intro h
       omega
   · -- Goal 3: best_achievable before outer loop
-    rename_i arr
+    rename_i arr _
     refine ⟨0, r, ?_, by omega⟩
     apply validRemoval_of_split arr 0 r (by omega) (by omega) (fun _ h => by omega) suffix_sorted (fun h => by omega)
   · -- Goal 4: best_optimal before outer loop
-    rename_i arr
+    rename_i arr _
     intro l' r' hval hl'
     have hl'_0 : l' = 0 := by omega
     subst hl'_0
@@ -277,7 +277,7 @@ prove_correct findLengthOfShortestSubarray by
     · have hr_le := suffix_lower_bound arr r 0 r' hr_pos r_lt_n h_drop hval
       omega
   · -- Goal 5: shortest_removal after outer loop
-    rename_i arr
+    rename_i arr _
     unfold postcondition
     refine ⟨best_achievable, ?_⟩
     intro l' r' hval
@@ -290,17 +290,17 @@ prove_correct findLengthOfShortestSubarray by
     · have hl'_le := prefix_upper_bound arr left l' r' h_left_pos h_drop hval
       exact best_optimal l' r' hval hl'_le
   · -- Goal 6: best_achievable after inner loop
-    rename_i arr right_old
-    refine ⟨left + 1, right, ?_, rfl⟩
-    apply validRemoval_of_split arr (left + 1) right (by omega) inner_right_bounds.2
+    rename_i arr _ left₀ right_old
+    refine ⟨left₀ + 1, right, ?_, rfl⟩
+    apply validRemoval_of_split arr (left₀ + 1) right (by omega) inner_right_bounds.2
     · intro i hi
-      by_cases hi_lt : i + 1 < left
+      by_cases hi_lt : i + 1 < left₀
       · exact prefix_sorted i hi_lt
-      · have hi_eq : i = left - 1 := by omega
+      · have hi_eq : i = left₀ - 1 := by omega
         subst hi_eq
         rcases outer.2 with h0 | h_step
-        · have : left = 0 := h0; omega
-        · have h_idx : left - 1 + 1 = left := by omega
+        · have : left₀ = 0 := h0; omega
+        · have h_idx : left₀ - 1 + 1 = left₀ := by omega
           rw [h_idx]
           exact h_step
     · intro j hj hj1
@@ -310,39 +310,41 @@ prove_correct findLengthOfShortestSubarray by
       · omega
       · exact h_conn
   · -- Goal 7: best_optimal when cand < best
-    rename_i arr right_old
+    rename_i arr _ left₀ right_old
     intro l' r' hval hl'
-    by_cases hl_le : l' ≤ left
+    dsimp only [cand, left] at hl' cand_better ⊢
+    by_cases hl_le : l' ≤ left₀
     · have h1 := best_optimal l' r' hval hl_le
       omega
-    · have hl_eq : l' = left + 1 := by omega
+    · have hl_eq : l' = left₀ + 1 := by omega
       subst hl_eq
       rcases suffix_done with hr0 | ⟨hr_pos, h_drop⟩
       · contradiction
-      · have hr_le := suffix_lower_bound arr r (left + 1) r' hr_pos r_lt_n h_drop hval
+      · have hr_le := suffix_lower_bound arr r (left₀ + 1) r' hr_pos r_lt_n h_drop hval
         by_cases hr'_lt : r' < right
         · have h_lt := inner_right_monotone r' hr_le hr'_lt
           have hr'_lt_n : r' < arr.size := by omega
-          have h_conn := validRemoval_connect arr (left + 1) r' hval (by omega) hr'_lt_n
-          have h_idx : (left + 1) - 1 = left := by omega
+          have h_conn := validRemoval_connect arr (left₀ + 1) r' hval (by omega) hr'_lt_n
+          have h_idx : (left₀ + 1) - 1 = left₀ := by omega
           rw [h_idx] at h_conn
           omega
         · omega
   · -- Goal 8: best_optimal when ¬ cand < best
-    rename_i arr right_old
+    rename_i arr _ left₀ right_old
     intro l' r' hval hl'
-    by_cases hl_le : l' ≤ left
+    dsimp only [left] at hl'
+    by_cases hl_le : l' ≤ left₀
     · exact best_optimal l' r' hval hl_le
-    · have hl_eq : l' = left + 1 := by omega
+    · have hl_eq : l' = left₀ + 1 := by omega
       subst hl_eq
       rcases suffix_done with hr0 | ⟨hr_pos, h_drop⟩
       · contradiction
-      · have hr_le := suffix_lower_bound arr r (left + 1) r' hr_pos r_lt_n h_drop hval
+      · have hr_le := suffix_lower_bound arr r (left₀ + 1) r' hr_pos r_lt_n h_drop hval
         by_cases hr'_lt : r' < right
         · have h_lt := inner_right_monotone r' hr_le hr'_lt
           have hr'_lt_n : r' < arr.size := by omega
-          have h_conn := validRemoval_connect arr (left + 1) r' hval (by omega) hr'_lt_n
-          have h_idx : (left + 1) - 1 = left := by omega
+          have h_conn := validRemoval_connect arr (left₀ + 1) r' hval (by omega) hr'_lt_n
+          have h_idx : (left₀ + 1) - 1 = left₀ := by omega
           rw [h_idx] at h_conn
           omega
         · omega

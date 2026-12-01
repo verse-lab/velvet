@@ -509,13 +509,17 @@
      withLocalDecl s .default σ (kind := .implDetail) fun loopS => do
      mkLambdaFVars (xh.push loopS) <| ← do
      bindMutVarsFromTuple loopMutVarNames loopS.fvarId! do
-@@ -372,23 +253,12 @@
+@@ -372,23 +253,15 @@
          mkPureApp newDoBlockResultType done
        }
      enterLoopBody breakCont continueCont returnCont do
 -    -- Elaborate the loop body, which must have result type `PUnit`, just like the whole `for` loop.
+-    elabDoSeq body { dec with k := continueCont, kind := .duplicable }
 +    -- Elaborate the loop body, which must have result type `PUnit`, just like the whole loop.
-     elabDoSeq body { dec with k := continueCont, kind := .duplicable }
++    let body ← elabDoSeq body { dec with k := continueCont, kind := .duplicable }
++    -- A pending instance would be abstracted over the loop variables, making their `have`s `let`s.
++    Term.synthesizeSyntheticMVars (postpone := .yes)
++    instantiateMVars body
  
 -  -- A loop over `Lean.Loop` is what `repeat` and `while` expand to, and it is the only one whose
 -  -- termination the program has to state.
@@ -537,7 +541,7 @@
  
    let γ := (← read).doBlockResultType
    let rest ←
-@@ -407,3 +277,137 @@
+@@ -407,3 +280,137 @@
            dec.continueWithUnit
  
    mkBindApp σ γ forIn rest

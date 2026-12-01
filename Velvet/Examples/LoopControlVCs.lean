@@ -25,13 +25,13 @@ example : breakAtFive.spec_triple := by
     show
       i ≤ n
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      n - (i + 1) < n - i
+      n - i < n - i₀
     grind
   case bound =>
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case res_le =>
     show
@@ -48,23 +48,23 @@ example : twoBreaks.spec_triple := by
     grind
   case res_le =>
     show
-      i + 1 ≤ n + 1
+      j ≤ n + 1
     grind
   case res_le =>
     show
-      i + 1 ≤ n + 1
+      j ≤ n + 1
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      n - (i + 1) < n - i
+      n - i < n - i₀
     grind
   case bound =>
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case res_le =>
     show
-      i + 1 ≤ n + 1
+      j ≤ n + 1
     grind
 
 example : countToTen.spec_triple := by
@@ -77,11 +77,11 @@ example : countToTen.spec_triple := by
     grind
   case res_min =>
     show
-      x + 1 = min a 10
+      x = min a 10
     grind
   case progress =>
     show
-      x + 1 + (t - 1) = a
+      x + 1 + t = a
     grind
   case below =>
     show
@@ -110,7 +110,7 @@ example : skipEvens.spec_triple := by
     grind
   case progress =>
     show
-      x + 1 + (t - 1) = a
+      x + t = a
     grind
   case progress =>
     show
@@ -133,13 +133,13 @@ example : findZero.spec_triple := by
     show
       i < xs.size ∧ xs[i]! = 0
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      xs.size - (i + 1) < xs.size - i
+      xs.size - i < xs.size - i₀
     grind
   case bound =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
 
 example : findZeroDone.spec_triple := by
@@ -162,13 +162,13 @@ example : findZeroDone.spec_triple := by
     show
       i ≤ xs.size
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      xs.size - (i + 1) < xs.size - i
+      xs.size - i < xs.size - i₀
     grind
   case bound =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
   case bound =>
     show
@@ -193,7 +193,7 @@ example : findZeroPartial.spec_triple := by
     grind
   case bound =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
 
 example : searchArray.spec_triple := by
@@ -214,11 +214,11 @@ example : searchArray.spec_triple := by
     grind
   case i_le =>
     show
-      i + 1 ≤ a.size
+      i ≤ a.size
     grind
   case not_before =>
     show
-      ∀ (j : Nat), j < i + 1 → ¬a[j]! = target
+      ∀ (j : Nat), j < i → ¬a[j]! = target
     grind
   case i_le =>
     show
@@ -249,13 +249,13 @@ example : nestedDoReturn.spec_triple := by
     show
       i = xs.size ∨ i < xs.size ∧ xs[i]! = 0
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      xs.size - (i + 1) < xs.size - i
+      xs.size - i < xs.size - i₀
     grind
   case bound =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
   case res_cases =>
     show
@@ -278,25 +278,25 @@ example : seqLoops.spec_triple := by
     show
       i + acc ≤ 2 * n
     grind
-  case termination =>
+  case termination j₀ _ =>
     show
-      n - (j + 1) < n - j
+      n - j < n - j₀
     grind
   case b2 =>
     show
-      j + 1 ≤ n ∧ acc + 1 ≤ j + 1
+      j ≤ n ∧ acc ≤ j
     grind
   case res_le =>
     show
       i + acc ≤ 2 * n
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      n - (i + 1) < n - i
+      n - i < n - i₀
     grind
   case b1 =>
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case b2 =>
     show
@@ -306,13 +306,13 @@ example : seqLoops.spec_triple := by
     show
       i + acc ≤ 2 * n
     grind
-  case termination =>
+  case termination j₀ _ =>
     show
-      n - (j + 1) < n - j
+      n - j < n - j₀
     grind
   case b2 =>
     show
-      j + 1 ≤ n ∧ acc + 1 ≤ j + 1
+      j ≤ n ∧ acc ≤ j
     grind
   case res_le =>
     show
@@ -335,29 +335,29 @@ example : nestedFind.spec_triple := by
     show
       i < xs.size ∧ j < xs[i]!.size ∧ xs[i]![j]! = 0
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      xs.size - (i + 1) < xs.size - i
+      xs.size - i < xs.size - i₀
     grind
   case bi =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
-  case termination =>
+  case termination j₀ =>
     show
-      xs[i]!.size - (j + 1) < xs[i]!.size - j
+      xs[i]!.size - j < xs[i]!.size - j₀
     grind
   case bj =>
     show
-      j + 1 ≤ xs[i]!.size
+      j ≤ xs[i]!.size
     grind
-  case termination =>
+  case termination i₀ =>
     show
-      xs.size - (i + 1) < xs.size - i
+      xs.size - i < xs.size - i₀
     grind
   case bi =>
     show
-      i + 1 ≤ xs.size
+      i ≤ xs.size
     grind
 
 example : findFirstPositive.spec_triple := by
@@ -366,7 +366,7 @@ example : findFirstPositive.spec_triple := by
   velvet_vcgen [findFirstPositive]
   case res_pos =>
     show
-      ∀ (v : Int), some x = some v → 0 < v ∧ v ∈ xs
+      ∀ (v : Int), found = some v → 0 < v ∧ v ∈ xs
     grind
   case none_yet =>
     show
@@ -387,7 +387,7 @@ example : sumPositives.spec_triple := by
     grind
   case s_nonneg =>
     show
-      0 ≤ s + x
+      0 ≤ s
     grind
   case sum_nonneg =>
     show
@@ -408,7 +408,7 @@ example : forReturn.spec_triple := by
     grind
   case seen_le =>
     show
-      seen + 1 ≤ xs.length
+      seen ≤ xs.length
     grind
   case seen_le =>
     show
@@ -466,7 +466,7 @@ example : forDoneReturn.spec_triple := by
     grind
   case s_le =>
     show
-      s + 1 ≤ (pref ++ [i]).length
+      s ≤ (pref ++ [i]).length
     grind
   case res_le =>
     show
@@ -474,7 +474,7 @@ example : forDoneReturn.spec_triple := by
     grind
   case fin =>
     show
-      s + 1 ≤ n
+      s ≤ n
     grind
   case res_le =>
     show
@@ -486,7 +486,6 @@ example : forPlainReturn.spec_triple := by
   intro xs
   velvet_vcgen [forPlainReturn]
   case res_cases =>
-    rename_i a
     show
       x = 0 ∨ 5 < x
     grind
@@ -496,7 +495,6 @@ example : forPlainBreak.spec_triple := by
   intro xs
   velvet_vcgen [forPlainBreak]
   case res_cases =>
-    rename_i b
     show
       x = 0 ∨ 5 < x
     grind

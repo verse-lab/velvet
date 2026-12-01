@@ -399,17 +399,16 @@ prove_correct findKthPositive by
   case all_lt => intro j hj; omega
   case ge_hi => intro h; omega
   case kth_missing =>
-    rename_i arr k
+    rename_i arr k _
     have hidx_eq : lo = hi := done
     subst hidx_eq
     exact postcondition_of_bs arr k valid lo bounds.2 all_lt ge_hi
   case width => omega
   case bounds => omega
   case all_lt =>
-    rename_i arr k
+    rename_i arr k _ lo₀
     intro j hj
-    let mid := lo + (hi - lo) / 2
-    rcases Nat.lt_or_ge j lo with hj_lt | _
+    rcases Nat.lt_or_ge j lo₀ with hj_lt | _
     · exact all_lt j hj_lt
     · have hmid_sz : mid < arr.size := by omega
       have _h_mono := missingAt_mono arr valid.2.1 j mid (by omega) hmid_sz

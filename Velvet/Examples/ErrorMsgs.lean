@@ -164,10 +164,11 @@ do
 /--
 error: No spec applicable to program Gadget.whileLoopPartial 0
   (fun __u __s =>
-    if h_loop : __s < n✝ then
-      have i := __s + 1;
+    have i := __s;
+    if h_loop : i < n✝ then
+      have i := i + 1;
       pure (ForInStep.yield i)
-    else pure (ForInStep.done __s))
+    else pure (ForInStep.done i))
   (fun i => ⌜⟪invariant1 : True⟫⌝)
   none in monad NoWPPartialMonad. Candidates were [SpecProof.global Loop.Spec.whileLoopPartial].
 -/

@@ -351,8 +351,9 @@ theorem singleNumber_correct (nums : Array Int) (hpre : precondition nums) :
 prove_correct singleNumber by
   velvet_vcgen [singleNumber, postcondition] with try finish
   case continuation =>
-    rename_i nums
-    rw [getElem!_pos nums i scanning]
+    rename_i nums i₀ acc₀
+    simp only [i, acc, code, z]
+    rw [getElem!_pos nums i₀ scanning]
     rw [xorGo.eq_def] at continuation
     simp [scanning] at continuation
     exact continuation

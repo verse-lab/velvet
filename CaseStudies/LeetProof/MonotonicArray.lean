@@ -131,18 +131,18 @@ prove_correct isMonotonic by
     rename_i nums
     exact exit_postcondition nums inc dec i inc_prefix dec_prefix global_inc global_dec done
   case global_dec =>
-    rename_i nums
+    rename_i nums i₀
     intro hdec
-    have hbound1 : i - 1 < nums.size := by omega
-    have hbound2 : i < nums.size := scanning
-    have hle : nums[i - 1]! ≥ nums[i]! := hdec (i - 1) i hbound1 hbound2 (by omega)
+    have hbound1 : i₀ - 1 < nums.size := by omega
+    have hbound2 : i₀ < nums.size := scanning
+    have hle : nums[i₀ - 1]! ≥ nums[i₀]! := hdec (i₀ - 1) i₀ hbound1 hbound2 (by omega)
     omega
   case global_inc =>
-    rename_i nums
+    rename_i nums i₀
     intro hinc
-    have hbound1 : i - 1 < nums.size := by omega
-    have hbound2 : i < nums.size := scanning
-    have hle : nums[i - 1]! ≤ nums[i]! := hinc (i - 1) i hbound1 hbound2 (by omega)
+    have hbound1 : i₀ - 1 < nums.size := by omega
+    have hbound2 : i₀ < nums.size := scanning
+    have hle : nums[i₀ - 1]! ≤ nums[i₀]! := hinc (i₀ - 1) i₀ hbound1 hbound2 (by omega)
     omega
 
 end Proof

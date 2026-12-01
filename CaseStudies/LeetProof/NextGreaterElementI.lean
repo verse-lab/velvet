@@ -252,21 +252,21 @@ prove_correct nextGreaterElementI by
     · rw [finished] at hstack
       contradiction
   case final_partition =>
-    rename_i arr1 arr2 initialStack initialMp
+    rename_i arr1 arr2 initialStack initialMp _ _ mp₀
     intro q hq
     rcases final_partition q hq with hmap | hstack
     · rcases hmap with ⟨kv, hmem, hkey⟩
-      exact Or.inl ⟨kv, by simp [hmem], hkey⟩
+      exact Or.inl ⟨kv, by simp [mp, hmem], hkey⟩
     · rw [h_cons] at hstack
       simp only [List.mem_cons] at hstack
       rcases hstack with rfl | htail
-      · exact Or.inl ⟨(arr2[q]!, -1), by simp, rfl⟩
+      · exact Or.inl ⟨(arr2[q]!, -1), by simp [mp], rfl⟩
       · exact Or.inr htail
   case final_mp_sound =>
-    rename_i arr1 arr2 initialStack initialMp
+    rename_i arr1 arr2 initialStack initialMp _ _ mp₀
     intro kv hab
     obtain ⟨a, b⟩ := kv
-    simp only [List.mem_cons] at hab
+    simp only [mp, List.mem_cons] at hab
     rcases hab with hab | hab
     · have heq : (a, b) = (arr2[top]!, -1) := hab
       injection heq with ha hb
@@ -277,17 +277,18 @@ prove_correct nextGreaterElementI by
         (final_no_greater top (by rw [h_cons]; simp))
     · exact final_mp_sound (a, b) hab
   case stack_monotone =>
-    rename_i arr1 arr2 initialStack initialMp
-    change (∀ y ∈ stack, arr2[i]! ≤ arr2[y]!) ∧ stackMonotone arr2 stack
+    rename_i arr1 arr2 initialStack initialMp _ _ i₀ stack₀
+    change (∀ y ∈ stack₀, arr2[i₀]! ≤ arr2[y]!) ∧ stackMonotone arr2 stack₀
     exact ⟨stack_all_ge_current _ _ _ pop_stack_monotone popped, pop_stack_monotone⟩
   case stack_no_greater =>
+    rename_i i₀ stack₀
     intro p hp t hpt hti
-    simp only [List.mem_cons] at hp
+    simp only [stack, List.mem_cons] at hp
     rcases hp with rfl | hp
     · omega
-    · by_cases ht : t < i
+    · by_cases ht : t < i₀
       · exact pop_stack_no_greater p hp t hpt ht
-      · have hteq : t = i := by omega
+      · have hteq : t = i₀ := by omega
         subst t
         exact stack_all_ge_current _ _ _ pop_stack_monotone popped p hp
   case pop_remaining =>
@@ -297,21 +298,21 @@ prove_correct nextGreaterElementI by
     rw [h_cons] at pop_stack_monotone
     exact pop_stack_monotone.2
   case pop_partition =>
-    rename_i arr1 arr2 initialStack initialMp
+    rename_i arr1 arr2 initialStack initialMp _ _ mp₀
     intro q hq
     rcases pop_partition q hq with hmap | hstack
     · rcases hmap with ⟨kv, hmem, hkey⟩
-      exact Or.inl ⟨kv, by simp [hmem], hkey⟩
+      exact Or.inl ⟨kv, by simp [mp, hmem], hkey⟩
     · rw [h_cons] at hstack
       simp only [List.mem_cons] at hstack
       rcases hstack with rfl | htail
-      · exact Or.inl ⟨(arr2[q]!, arr2[i]!), by simp, rfl⟩
+      · exact Or.inl ⟨(arr2[q]!, arr2[i]!), by simp [mp, cur], rfl⟩
       · exact Or.inr htail
   case pop_mp_sound =>
-    rename_i arr1 arr2 initialStack initialMp
+    rename_i arr1 arr2 initialStack initialMp _ _ mp₀
     intro kv hab
     obtain ⟨a, b⟩ := kv
-    simp only [List.mem_cons] at hab
+    simp only [mp, List.mem_cons] at hab
     rcases hab with hab | hab
     · have heq : (a, b) = (arr2[top]!, arr2[i]!) := hab
       injection heq with ha hb
@@ -325,7 +326,7 @@ prove_correct nextGreaterElementI by
         (pop_stack_no_greater top (by simp [h_cons]))
     · exact pop_mp_sound (a, b) hab
   case popped =>
-    rename_i arr1 arr2 initialStack initialMp
+    rename_i arr1 arr2 initialStack initialMp _ _
     cases stack with
     | nil => exact Or.inl rfl
     | cons top rest =>

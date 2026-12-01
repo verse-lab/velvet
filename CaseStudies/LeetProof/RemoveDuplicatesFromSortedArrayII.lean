@@ -395,30 +395,33 @@ prove_correct removeDuplicatesTwice by
   case compacted =>
     exact ⟨suffix_size, by omega, suffix_sorted, suffix_counts⟩
   case suffix_counts =>
+    rename_i out₀ j₀
+    simp only [out]
     intro x
-    rw [countInPrefix_set_outside out write j 0 x suffix_bounds.1]
+    rw [countInPrefix_set_outside out₀ write j₀ 0 x suffix_bounds.1]
     exact suffix_counts x
   case suffix_sorted =>
-    exact sortedPrefix_set_outside out write j 0 suffix_bounds.1 suffix_sorted
+    rename_i out₀ j₀
+    exact sortedPrefix_set_outside out₀ write j₀ 0 suffix_bounds.1 suffix_sorted
   case correct_prefix =>
-    rename_i nums
-    have hcur : countInPrefix nums i nums[i]! < 2 :=
-      (compact_allowed_iff nums out i write sorted scanning correct_prefix).2 (Or.inl room)
-    exact compact_step_write nums out i write sorted scanning correct_prefix hcur
+    rename_i nums i₀ write₀ out₀
+    have hcur : countInPrefix nums i₀ nums[i₀]! < 2 :=
+      (compact_allowed_iff nums out₀ i₀ write₀ sorted scanning correct_prefix).2 (Or.inl room)
+    exact compact_step_write nums out₀ i₀ write₀ sorted scanning correct_prefix hcur
   case correct_prefix =>
-    rename_i nums
-    have hcur : countInPrefix nums i nums[i]! < 2 :=
-      (compact_allowed_iff nums out i write sorted scanning correct_prefix).2 (Or.inr distinct)
-    exact compact_step_write nums out i write sorted scanning correct_prefix hcur
+    rename_i nums i₀ write₀ out₀
+    have hcur : countInPrefix nums i₀ nums[i₀]! < 2 :=
+      (compact_allowed_iff nums out₀ i₀ write₀ sorted scanning correct_prefix).2 (Or.inr distinct)
+    exact compact_step_write nums out₀ i₀ write₀ sorted scanning correct_prefix hcur
   case correct_prefix =>
-    rename_i nums
-    have hnot : ¬countInPrefix nums i nums[i]! < 2 := by
+    rename_i nums i₀
+    have hnot : ¬countInPrefix nums i₀ nums[i₀]! < 2 := by
       intro hc
-      rcases (compact_allowed_iff nums out i write sorted scanning correct_prefix).1 hc with
+      rcases (compact_allowed_iff nums out i₀ write sorted scanning correct_prefix).1 hc with
         hroom | hdistinct
       · exact room hroom
       · exact distinct hdistinct
-    exact compact_step_skip nums out i write scanning correct_prefix hnot
+    exact compact_step_skip nums out i₀ write scanning correct_prefix hnot
 
 end Proof
 

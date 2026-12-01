@@ -250,9 +250,9 @@ theorem merge_correct (a b : Array Int) (h : precondition a b) :
     exact count_mergeList v a.toList b.toList
 prove_correct mergeSorted by
   velvet_vcgen [mergeSorted, postcondition] with try finish
-  case continuation => simp [merge]
+  case continuation => simp [merge, result]
   case merged =>
-    rename_i a b
+    rename_i a b _
     have hi : ¬i < a.size := fun h => remaining_input (Or.inl h)
     have hj : ¬j < b.size := fun h => remaining_input (Or.inr h)
     rw [mergeGo.eq_def] at continuation
@@ -260,36 +260,40 @@ prove_correct mergeSorted by
     rw [continuation]
     exact merge_correct a b sorted_inputs
   case continuation =>
-    rename_i a b
+    rename_i a b _ i₀ result₀
     rw [mergeGo.eq_def] at continuation
     simp only [left_available, right_available] at continuation
-    rw [getElem!_pos a i left_available, getElem!_pos b j right_available] at continuation
-    rw [getElem!_pos a i left_available] at take_left
+    rw [getElem!_pos a i₀ left_available, getElem!_pos b j right_available] at continuation
+    rw [getElem!_pos a i₀ left_available] at take_left
     rw [getElem!_pos b j right_available] at take_left
     simp only [take_left] at continuation
-    rw [getElem!_pos a i left_available] at ⊢
+    simp only [result, i]
+    rw [getElem!_pos a i₀ left_available] at ⊢
     exact continuation
   case continuation =>
-    rename_i a b
-    rw [getElem!_pos b j right_available] at take_left
+    rename_i a b _ j₀ result₀
+    rw [getElem!_pos b j₀ right_available] at take_left
     rw [mergeGo.eq_def] at continuation
     simp only [left_available, right_available] at continuation
-    rw [getElem!_pos a i left_available, getElem!_pos b j right_available] at continuation
+    rw [getElem!_pos a i left_available, getElem!_pos b j₀ right_available] at continuation
     rw [getElem!_pos a i left_available] at take_left
     simp only [take_left] at continuation
-    rw [getElem!_pos b j right_available] at ⊢
+    simp only [result, j]
+    rw [getElem!_pos b j₀ right_available] at ⊢
     exact continuation
   case continuation =>
-    rename_i a b
-    rw [getElem!_pos a i left_available] at ⊢
+    rename_i a b _ i₀ result₀
+    simp only [result, i]
+    rw [getElem!_pos a i₀ left_available] at ⊢
     rw [mergeGo.eq_def] at continuation
     simp [left_available, right_available] at continuation
     exact continuation
   case continuation =>
-    rename_i a b
+    rename_i a b _ j₀ result₀
     rw [mergeGo.eq_def] at continuation
-    have hj : j < b.size := by omega
-    rw [getElem!_pos b j hj] at ⊢
+    have hj : j₀ < b.size := by omega
+    simp only [result, j]
+    rw [getElem!_pos b j₀ hj] at ⊢
     simp [left_available, hj] at continuation
     exact continuation
 

@@ -484,11 +484,11 @@ prove_correct peek by
 
 prove_correct pop by
   velvet_vcgen [pop] <;> try grind only [Inv.root_is_maximum]
-  · obtain ⟨value, equal⟩ := Array.size_eq_one_iff.mp if_cond
-    rw [equal]
+  · obtain ⟨single, equal⟩ := Array.size_eq_one_iff.mp if_cond
+    simp only [value, equal]
     exact .rfl
-  · exact ⟨by intro child _ bounded; simp at bounded⟩
-  · simp only [size_removeRoot]
+  · exact ⟨by intro child _ bounded; exact absurd bounded (Nat.not_lt_zero _)⟩
+  · simp only [data, size_removeRoot]
     omega
   · exact removeRoot_heapFrom _ nonempty wellformed.heap
   · grind only [!perm_removeRoot, usr Array.Perm.push, Array.Perm.trans]

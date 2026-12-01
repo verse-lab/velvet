@@ -436,9 +436,9 @@ prove_correct mergeIntervals by
   velvet_vcgen [mergeIntervals] with try finish
   case merged_prefix =>
     simp [MergeInvariant, AllValid, NondecreasingStarts, StrictlyNonOverlapping,
-      CoveredBy, CoveredByPrefix, StartsFromPrefix]
+      CoveredBy, CoveredByPrefix, StartsFromPrefix, result]
   case merged =>
-    rename_i intervals
+    rename_i intervals _
     rcases merged_prefix with ⟨hi, hvalid, hstarts, hsep, hcover, horigin⟩
     have hieq : i = intervals.size := by omega
     subst i
