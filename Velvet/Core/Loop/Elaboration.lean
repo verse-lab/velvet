@@ -175,14 +175,24 @@ private meta def LoopApp.wrapErasedProjs (g : LoopApp) (e : Term) : DoElabM Term
 private meta def LoopApp.mkStateFun (g : LoopApp) (e : Term) : DoElabM Term := do
   `(fun $(g.statePat) => $(← g.wrapErasedProjs e))
 
-/-- Elaborate the gadget application `gadget args*` that replaces the loop. -/
-private meta def LoopApp.mkCall (g : LoopApp) (gadget : Name) (args : Array Term) : DoElabM Expr := do
+/-- Elaborate the gadget application `gadget args* clauses*` that replaces the loop. The clauses are
+elaborated later, like the annotations of Lean's own loops. -/
+private meta def LoopApp.mkCall (g : LoopApp) (gadget : Name) (args clauses : Array Term) :
+    DoElabM Expr := do
+  -- Elaborated now, a clause's `match` on the state would apply default instances too early.
+  let holes ← clauses.mapM fun _ => mkFreshExprMVar none
+  let args := args ++ (← holes.mapM fun h => Term.exprToSyntax h)
   -- Fix the assertion type up front. Left to unification, it can stay pending until an enclosing
   -- loop body abstracts over its binders, leaving an unreduced redex where `vcgen` expects `Prop`.
   let call ← match ← assertionTypes? (← read).monadInfo.m with
     | some info => `($(mkIdent gadget) (Pred := $(← Term.exprToSyntax info.pred)) $args*)
     | none => `($(mkIdent gadget) $args*)
-  Term.elabTermEnsuringType call (mkApp (← read).monadInfo.m g.σ)
+  let e ← Term.elabTermEnsuringType call (mkApp (← read).monadInfo.m g.σ)
+  (holes.zip clauses).forM fun (hole, clause) => do
+    let v ← Term.postponeElabTerm clause (← instantiateMVars (← inferType hole))
+    unless ← isDefEq hole v do
+      throwErrorAt clause "failed to elaborate the loop clause{indentExpr hole}"
+  return e
 
 /--
 Elaborate a Velvet loop whose body is `body`, following `Lean.Elab.Do.elabDoFor`: the body runs
@@ -335,7 +345,7 @@ public meta def elabDoForVelvet : DoElab := fun stx dec => do
     | .pureState =>
       let gadget := if g.returnsEarly then ``Loop.Gadget.forLoopWithInvariantReturning
         else ``Loop.Gadget.forLoopWithInvariant
-      g.mkCall gadget (loopArgs.push stateInvLam)
+      g.mkCall gadget loopArgs #[stateInvLam]
     | .invAndDone doneTerm doneName =>
       let done' ← liftMacroM <| mkAssertionList #[doneTerm] #[doneName]
       let pref := mkIdent `__pref
@@ -344,7 +354,7 @@ public meta def elabDoForVelvet : DoElab := fun stx dec => do
       let doneLam ← `(fun $pref:ident => $(← g.mkStateFun done'))
       let gadget := if g.returnsEarly then ``Loop.Gadget.forLoopWithInvariantAndDoneReturning
         else ``Loop.Gadget.forLoopWithInvariantAndDone
-      g.mkCall gadget (loopArgs ++ #[invLam, doneLam])
+      g.mkCall gadget loopArgs #[invLam, doneLam]
 
 macro_rules
   | `(doElem| while $[$hcond : ]? $cond $[ invariant $[$ns : ]? $invs]* $[decreasing $[$hm : ]? $m]? $[done_with $[$h_done : ]? $d]? do $body) => do
@@ -388,15 +398,16 @@ public meta def elabDoWhileVelvet : DoElab := fun stx dec => do
     let invNames := clauseNames ns "invariant"
     let invs' ← liftMacroM <| mkAssertionList invs invNames
     let invLam ← g.mkStateFun invs'
-    let mut loopArgs := #[← Term.exprToSyntax g.init, ← Term.exprToSyntax g.body, invLam]
+    let loopArgs := #[← Term.exprToSyntax g.init, ← Term.exprToSyntax g.body]
+    let mut clauses := #[invLam]
     -- Without `done_with`, every exit goes straight to the code after the loop. With it, every exit
     -- other than a `return` establishes the invariants and the `done_with` condition.
     if let some doneWith := d then
       let doneName := h_done.join.map (fun (id : Ident) => id.getId) |>.getD `h_done_with
       let exitedInvs ← liftMacroM <| mkAssertionList (invs.push doneWith) (invNames.push doneName)
-      loopArgs := loopArgs.push (← `(some $(← g.mkStateFun exitedInvs)))
+      clauses := clauses.push (← `(some $(← g.mkStateFun exitedInvs)))
     else
-      loopArgs := loopArgs.push (← `(none))
+      clauses := clauses.push (← `(none))
     let gadget := match m.isSome, g.returnsEarly with
       | false, false => ``Loop.Gadget.whileLoopPartial
       | false, true => ``Loop.Gadget.whileLoopPartialReturning
@@ -406,11 +417,11 @@ public meta def elabDoWhileVelvet : DoElab := fun stx dec => do
     | none =>
       if isPartial == false then
         throwError "`while` requires a `decreasing` clause in total correctness; add `decreasing <measure>` or use partial correctness"
-      g.mkCall gadget loopArgs
+      g.mkCall gadget loopArgs clauses
     | some m =>
       let measureName := hm.join.map (fun (id : Ident) => id.getId) |>.getD `termination
       let measureNameStr := Lean.Syntax.mkStrLit measureName.toString
       let measureNameTerm : TSyntax `term ← `(Lean.Name.mkSimple $measureNameStr)
       let measureStx ← liftMacroM <| Named.sourceRefTerm m.raw
       let measureTerm ← `(Named.Measure.mk $measureNameTerm $measureStx $m)
-      g.mkCall gadget (loopArgs.push (← `(_root_.Ghost.mk $(← g.mkStateFun measureTerm))))
+      g.mkCall gadget loopArgs (clauses.push (← `(_root_.Ghost.mk $(← g.mkStateFun measureTerm))))
