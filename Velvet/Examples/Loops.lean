@@ -353,6 +353,25 @@ do
 prove_correct nestedThenLoop by
   velvet_vcgen [nestedThenLoop] with finish
 
+/- A lexicographic measure: each reset of `j` raises it, but `i` goes down (verse-lab/velvet#35). -/
+method lexCountdown (n : Nat) returns (res : Nat)
+  ensures res = 0
+do
+  let mut i : Nat := n
+  let mut j : Nat := 0
+  while 0 < i ∨ 0 < j
+    decreasing (i, j)
+  do
+    if 0 < j then
+      j := j - 1
+    else
+      i := i - 1
+      j := n
+  return i + j
+
+prove_correct lexCountdown by
+  velvet_vcgen [lexCountdown] with finish
+
 /- Lean's own `for` loops are verified with the invariant `⊤`. -/
 method sumPlainFor (xs : List Nat) returns (r : Nat)
   ensures True

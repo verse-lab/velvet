@@ -72,7 +72,7 @@ theorem sup_mono' {Pred : Type w} [Assertion Pred] {P P' Q Q' : Pred}
 
 Demonic choice requires `div_pre epost` when no witness exists. A
 loop can be justified either by an invariant whose states permit divergence,
-or by an invariant paired with a strictly decreasing measure. -/
+or by an invariant paired with a well-founded relation that every iteration descends. -/
 public noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
     [WPPartial m Pred EPred div_post div_pre] {α : Type u}
     (x : NonDetT mode m α) (post : α → Pred) (epost : EPred) : Pred :=
@@ -90,10 +90,10 @@ public noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b') post epost⌝ ⊓
           ⌜∀ b, inv b ⊑ div_pre epost⌝
       let totalBranch :=
-        ⨆ (inv : ForInStep β → Pred) (measure : β → Nat),
+        ⨆ (inv : ForInStep β → Pred) (rel : {r : β → β → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (f b)
             (fun r => match r with
-              | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+              | .yield b' => inv (.yield b') ⊓ ⌜rel.1 b' b⌝
               | .done b' => inv (.done b')) epost⌝ ⊓
           inv (.yield init) ⊓
           ⌜∀ b, inv (.done b) ⊑ wp (cont b) post epost⌝
@@ -136,10 +136,10 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b b', stepPost b (.yield b') ⊑ inv b'⌝ ⊓
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b' >>= f) post epost⌝ ⊓
           ⌜∀ b, inv b ⊑ div_pre epost⌝) ⊔
-        (⨆ (inv : ForInStep state → Pred) (measure : state → Nat),
+        (⨆ (inv : ForInStep state → Pred) (rel : {r : state → state → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (g b)
             (fun r => match r with
-              | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+              | .yield b' => inv (.yield b') ⊓ ⌜rel.1 b' b⌝
               | .done b' => inv (.done b')) epost⌝ ⊓
           inv (.yield init) ⊓
           ⌜∀ b, inv (.done b) ⊑ wp (cont b >>= f) post epost⌝)) =
@@ -149,10 +149,10 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b b', stepPost b (.done b') ⊑
             wp (cont b') (fun a => wp (f a) post epost) epost⌝ ⊓
           ⌜∀ b, inv b ⊑ div_pre epost⌝) ⊔
-        (⨆ (inv : ForInStep state → Pred) (measure : state → Nat),
+        (⨆ (inv : ForInStep state → Pred) (rel : {r : state → state → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (g b)
             (fun r => match r with
-              | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+              | .yield b' => inv (.yield b') ⊓ ⌜rel.1 b' b⌝
               | .done b' => inv (.done b')) epost⌝ ⊓
           inv (.yield init) ⊓
           ⌜∀ b, inv (.done b) ⊑
@@ -218,7 +218,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
         intro h b
         exact PartialOrder.rel_trans (h b) (div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) hepost)
     · apply iSup_mono; intro inv
-      apply iSup_mono; intro measure
+      apply iSup_mono; intro rel
       refine meet_mono (meet_mono ?_ PartialOrder.rel_refl) ?_
       · apply CompleteLattice.ofProp_mono
         intro h b

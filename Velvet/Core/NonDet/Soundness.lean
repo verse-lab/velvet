@@ -83,8 +83,8 @@ private theorem wp_compBot_eq_div_pre {α : Type u}
 
 /-- Demonic nondeterministic execution refines the unified logical WP for any
 exceptional postcondition. Empty choices reduce to `div_pre epost`; loops are
-justified by either divergence-safe fixed-point induction or a decreasing
-measure. -/
+justified by either divergence-safe fixed-point induction or a well-founded
+relation. -/
 public theorem ExtractNonDet.extract_refines_wp {α : Type u}
     (s : DemonicT m α) (post : α → Pred) (epost : EPred) :
     NonDetT.wp s post epost ⊑ Std.WP.wp s.run post epost := by
@@ -145,14 +145,14 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
         · exact WP.wp_monotone_post (fun b => cont_ih b post)
         · exact WPMonad.bind_le_wp_bind _ _ post epost
       · apply iSup_le; intro inv
-        apply iSup_le; intro measure
+        apply iSup_le; intro rel
         apply CompleteLattice.meet_ofProp_le; intro hdone
         apply CompleteLattice.ofProp_meet_le; intro hbody
         rw [NonDetT.run_repeatCont]
         have hloop : Triple
             (Loop.forIn.loop (fun _ b => (f b).run) init)
             (inv (.yield init)) (fun b => inv (.done b)) epost := by
-          apply Loop.forInLoop_total (measure := measure)
+          apply Loop.forInLoop_total (rel := rel.1) (wf := rel.2)
           intro b
           apply Triple.intro
           exact PartialOrder.rel_trans (hbody b)

@@ -14,7 +14,7 @@ open Std.WP.Assertion
 open Lean.Order
 open WPPartial
 
-universe u u₁ u₂ v w
+universe u u₁ u₂ v w uμ
 
 namespace Loop
 
@@ -207,7 +207,8 @@ becomes
       (Ghost.mk fun i => ⟪termination : n - i⟫) -/
 @[expose, inline] public def whileLoopTotal {β : Type u} {Pred : Type u₁} {m : Type u → Type v} [ForIn m Lean.Loop Unit]
     (init : β) (f : Unit → β → m (ForInStep β))
-    (inv : β → Pred) (done? : Option (β → Pred)) (measure : Ghost (β → Named.Measure)) : m β :=
+    (inv : β → Pred) (done? : Option (β → Pred))
+    {μ : Type uμ} (measure : Ghost (β → Named.Measure μ)) : m β :=
   forIn Lean.Loop.mk init f
 
 set_option linter.unusedVariables false in
@@ -232,7 +233,7 @@ becomes
     [ForIn m Lean.Loop Unit]
     (init : Option γ × τ) (f : Unit → Option γ × τ → m (ForInStep (Option γ × τ)))
     (inv : τ → Pred) (done? : Option (τ → Pred))
-    (measure : Ghost (τ → Named.Measure)) : m (Option γ × τ) :=
+    {μ : Type uμ} (measure : Ghost (τ → Named.Measure μ)) : m (Option γ × τ) :=
   forIn Lean.Loop.mk init f
 
 end Gadget

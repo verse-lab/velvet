@@ -46,10 +46,10 @@ noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b') post epost⌝ ⊓
           ⌜∀ b, inv b ⊑ div_pre epost⌝
       let totalBranch :=
-        ⨆ (inv : ForInStep β → Pred) (measure : β → Nat),
+        ⨆ (inv : ForInStep β → Pred) (rel : {r : β → β → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (f b)
             (fun r => match r with
-              | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+              | .yield b' => inv (.yield b') ⊓ ⌜rel.1 b' b⌝
               | .done b' => inv (.done b')) epost⌝ ⊓
           inv (.yield init) ⊓
           ⌜∀ b, inv (.done b) ⊑ wp (cont b) post epost⌝
@@ -102,7 +102,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
         intro h b
         exact PartialOrder.rel_trans (h b) (div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) hepost)
     · apply iSup_mono; intro inv
-      apply iSup_mono; intro measure
+      apply iSup_mono; intro rel
       refine meet_mono (meet_mono ?_ PartialOrder.rel_refl) ?_
       · apply CompleteLattice.ofProp_mono
         intro h b
@@ -159,7 +159,7 @@ public noncomputable def wpMonadInst [WPMonad m Pred EPred]
         intro h b b'
         exact PartialOrder.rel_trans (h b b') (k_ih b' f)
       · apply iSup_mono; intro inv
-        apply iSup_mono; intro measure
+        apply iSup_mono; intro rel
         refine meet_mono PartialOrder.rel_refl ?_
         apply CompleteLattice.ofProp_mono
         intro h b
@@ -216,13 +216,13 @@ theorem soundness [WPMonad m Pred EPred] [HasInterpreter e m]
           · exact WP.wp_monotone_post (fun b => cont_ih b)
           · exact WPMonad.bind_le_wp_bind _ _ post epost
         · apply iSup_le; intro inv
-          apply iSup_le; intro measure
+          apply iSup_le; intro rel
           apply CompleteLattice.meet_ofProp_le; intro hdone
           apply CompleteLattice.ofProp_meet_le; intro hbody
           have hloop : Triple
               (Loop.forIn.loop (fun _ b => (f b).interp) init)
               (inv (.yield init)) (fun b => inv (.done b)) epost := by
-            apply Loop.forInLoop_total (measure := measure)
+            apply Loop.forInLoop_total (rel := rel.1) (wf := rel.2)
             intro b
             apply Triple.intro
             exact PartialOrder.rel_trans (hbody b)

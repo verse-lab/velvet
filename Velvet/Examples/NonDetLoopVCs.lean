@@ -142,6 +142,32 @@ example : retryCount.spec_triple := by
       attempt ≤ maxAttempts
     grind
 
+example : pickThenCount.spec_triple := by
+  unfold pickThenCount.spec_triple
+  velvet_vcgen [pickThenCount]
+  case ensures1 =>
+    show
+      k = 0
+    grind
+  case signals1 =>
+    show
+      False
+    simp_all
+  case by_phase =>
+    rename_i k₀ _
+    show
+      (0 < if started = true then 0 else 1) ∨ (0 = if started = true then 0 else 1) ∧ k < k₀
+    grind
+  case by_phase =>
+    rename_i k₀
+    show
+      ((if started = true then 0 else 1) < if started = true then 0 else 1) ∨ k < k₀
+    grind
+  case h_done =>
+    show
+      started = true ∧ k = 0
+    grind
+
 set_option velvet.semantics.termination "partial" in
 example : pollUntilReady.spec_triple := by
   unfold pollUntilReady.spec_triple
