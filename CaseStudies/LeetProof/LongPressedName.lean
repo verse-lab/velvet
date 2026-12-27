@@ -138,7 +138,7 @@ lemma checkRec_sound (name typed : Array Char) (_h0 : name.size ≠ 0) :
       unfold checkRec at h_check
       split_ifs at h_check; simp_all +decide
       · split_ifs at h_check
-        · obtain ⟨breaks, hbreaks⟩ := ih (typed.size - (ti + 1)) (by omega) (ni + 1) (ti + 1) (by omega) (by omega) h_check rfl
+        · obtain ⟨breaks, hbreaks⟩ := ih (ni + 1) (ti + 1) (by omega) (by omega) (by omega) h_check
           use #[ti] ++ breaks
           refine' ⟨_, _, _, _, _⟩
           · grind
@@ -166,7 +166,7 @@ lemma checkRec_sound (name typed : Array Char) (_h0 : name.size ≠ 0) :
               · ac_rfl
           · cases breaks; aesop
         · obtain ⟨breaks, hb1, hb2, hb3, hb4, -, hb6⟩ :=
-            ih (typed.size - (ti + 1)) (by omega) ni (ti + 1) hni (by linarith) h_check.right (by rfl)
+            ih ni (ti + 1) (by omega) hni (by omega) h_check.right
           obtain ⟨⟨hni0, hprev⟩, -⟩ := h_check
           refine ⟨breaks, hb1, hb2, hb3, hb4, fun h0 => by omega, fun _ => ?_⟩
           obtain ⟨hle, hall⟩ := hb6 hni0
