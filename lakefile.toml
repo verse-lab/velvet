@@ -19,3 +19,7 @@ leanOptions = { sym.debug = true }
 [[lean_exe]]
 name = "velvet"
 root = "Main"
+
+[[lean_exe]]
+name = "io-demo"
+root = "Velvet.Examples.IO.Main"

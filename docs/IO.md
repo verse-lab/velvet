@@ -104,3 +104,37 @@ Combine two independent interfaces without modifying either:
 | `Velvet/Examples/IO/HttpServer.lean` | `tcp` | `fuelHttpServer_run_io` (default 100k fuel: `Every HttpRule` + `NoneOpen`); `unboundedHttpServer_every_send_matches_route` & `unboundedHttpServer_safe_sockets` on the unbounded server tree. |
 | `Velvet/Examples/IO/KvServer.lean` | `tcp` | `kvServer_run_io` (default 100k fuel: `Every KvRule`, `finalStore = replayStore h`, `NoneOpen`). |
 | `Velvet/Examples/IO/StaticFileServer.lean` | `tcp.sum sys` | `staticFileServer_run_io` (default 100k fuel, read-to-EOF up to `maxChunks`: `Every (SafeOpen root)`, `NoFiles`, `NoneOpen`). |
+
+---
+
+## Try Them Live (`lake exe io-demo`)
+
+All four verified examples compile to a single native binary ([Velvet/Examples/IO/Main.lean](../Velvet/Examples/IO/Main.lean)) with `Ghost` traces erased. Each server also prints copy-pasteable `curl`/`nc` payloads on startup:
+
+```bash
+# 1. Verified cat
+lake exe io-demo cat docs/IO.md
+
+# 2. Verified HTTP server (optional 2nd arg = fuel limit)
+lake exe io-demo http 8080
+#   curl -i http://127.0.0.1:8080/                              # 200 OK (hello velvet!)
+#   curl -i http://127.0.0.1:8080/hello                         # 200 OK (hi)
+#   curl -i http://127.0.0.1:8080/nope                          # 404 Not Found
+#   printf 'GET /\xff\xfe HTTP/1.1\r\n\r\n' | nc 127.0.0.1 8080 # 400 Bad Request
+
+# 3. Verified multi-interface static file server (tcp.sum sys; defaults to ./docs on 8081)
+lake exe io-demo static ./docs 8081
+#   curl -i http://127.0.0.1:8081/IO.md                         # 200 OK
+#   curl -i --path-as-is http://127.0.0.1:8081/../README.md     # 400 Bad Request (blocked)
+#   curl -i http://127.0.0.1:8081/missing.txt                   # 404 Not Found
+
+# 4. Verified stateful KV server
+lake exe io-demo kv 8082
+#   printf 'SET lang lean4\n'  | nc 127.0.0.1 8082              # OK
+#   printf 'GET lang\n'        | nc 127.0.0.1 8082              # VALUE lean4
+#   printf 'SET lang velvet\n' | nc 127.0.0.1 8082              # OK
+#   printf 'GET lang\n'        | nc 127.0.0.1 8082              # VALUE velvet
+#   printf 'DEL lang\n'        | nc 127.0.0.1 8082              # OK
+#   printf 'GET lang\n'        | nc 127.0.0.1 8082              # NOT_FOUND
+#   printf 'PING\n'            | nc 127.0.0.1 8082              # ERR
+```
