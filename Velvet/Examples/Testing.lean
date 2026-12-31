@@ -310,8 +310,7 @@ section AlternativeWP
 -- A direct WP instance can override the one from WPMonad. Do not silently test a
 -- different interpretation, even when both have the same assertion types.
 @[instance_reducible] public def alternativeWP : Std.WP.WP (Id Nat) Nat Prop Std.WP.EStackEnd where
-  wpTrans _ := ⟨fun _ _ => True⟩
-  wp_trans_monotone _ := fun _ _ _ _ _ _ => id
+  trans _ := Lean.Order.PredTrans.mk (fun _ _ => True) fun _ _ => id
 
 attribute [local instance] alternativeWP
 

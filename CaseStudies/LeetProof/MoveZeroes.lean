@@ -549,11 +549,12 @@ prove_correct moveZeroes by
   all_goals try {
     unfold moveZeroesPure
     rw [← copy_continuation, copied, copyGo.eq_def]
-    simp only [lt_self_iff_false, ↓reduceDIte]
+    simp only [n, lt_self_iff_false, ↓reduceDIte]
   }
   all_goals try {
     rw [← copy_continuation]
     conv_rhs => rw [copyGo.eq_def]
+    simp only [n] at copying ⊢
     simp only [copying, ↓reduceDIte]
     split_ifs with h_if
     · rfl
@@ -562,14 +563,16 @@ prove_correct moveZeroes by
   all_goals try {
     rw [← copy_continuation]
     conv_rhs => rw [copyGo.eq_def]
+    simp only [n] at copying ⊢
     simp only [copying, ↓reduceDIte]
     split_ifs with h_if
     · exfalso; exact non_zero h_if
     · rfl
   }
   case fill_continuation =>
+    rename_i res₀ j₀
     calc
-      fillZeros _ (j + 1) (res.set! j 0) = fillZeros _ j res := by
+      fillZeros _ (j₀ + 1) (res₀.set! j₀ 0) = fillZeros _ j₀ res₀ := by
         nth_rewrite 2 [fillZeros.eq_def]
         simp [filling]
       _ = moveZeroesPure _ := fill_continuation

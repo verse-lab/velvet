@@ -17,7 +17,7 @@ class LawfulEffWP (e : Type u → Type v₁) (m : Type u → Type v₂)
     [HasInterpreter e m] [∀ α, WP (e α) α Pred EPred] where
   /-- Interpreting an effect can only weaken its precondition. -/
   ewp_le_wp_interp {α : Type u} (c : e α) (post : α → Pred) (epost : EPred) :
-    (WP.wpTrans c).apply ⊑ wp (HasInterpreter.interp (m := m) c)
+    wp c ⊑ wp (HasInterpreter.interp (m := m) c)
 
 /-! ## Executable effects: the base monad viewed as a signature -/
 
@@ -32,13 +32,20 @@ instance : HasInterpreter (BaseEff m) m where
 /-- For an executable effect the specification *is* the WP of its interpretation. -/
 noncomputable instance instEffWPBase [Monad m] [Assertion Pred] [Assertion EPred]
     [WPMonad m Pred EPred] : WP (BaseEff m α) α Pred EPred where
-  wpTrans c := ⟨fun post epost => match c with | .mk x => wp x post epost⟩
-  wp_trans_monotone c post post' epost epost' he hp := by
-    cases c; exact WP.wp_trans_monotone _ post post' epost epost' he hp
+  trans c := PredTrans.mk (fun post epost => match c with | .mk x => wp x post epost)
+    fun hp he => by cases c; exact WP.wp_monotone hp he
+
+@[simp] theorem BaseEff.wp_mk [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    (x : m α) : wp (BaseEff.mk x) = wp x :=
+  PredTrans.apply_mk
 
 instance instLawfulEffWPBase [Monad m] [Assertion Pred] [Assertion EPred]
     [WPMonad m Pred EPred] : LawfulEffWP (BaseEff m) m Pred EPred where
-  ewp_le_wp_interp c post epost := by cases c; exact PartialOrder.rel_refl
+  ewp_le_wp_interp c post epost := by
+    cases c with
+    | mk x =>
+      rw [BaseEff.wp_mk]
+      exact PartialOrder.rel_refl
 
 /-! ## Sum of effect signatures -/
 
@@ -56,11 +63,20 @@ instance [HasInterpreter e₁ m] [HasInterpreter e₂ m] :
 
 instance instEffWPSum [Assertion Pred] [Assertion EPred]
     [WP (e₁ α) α Pred EPred] [WP (e₂ α) α Pred EPred] : WP (EffSum e₁ e₂ α) α Pred EPred where
-  wpTrans c := ⟨fun post epost => match c with
-    | .inl c => (WP.wpTrans c).apply post epost
-    | .inr c => (WP.wpTrans c).apply post epost⟩
-  wp_trans_monotone c post post' epost epost' he hp := by
-    cases c <;> exact WP.wp_trans_monotone _ post post' epost epost' he hp
+  trans c := PredTrans.mk (fun post epost => match c with
+    | .inl c => wp c post epost
+    | .inr c => wp c post epost)
+    fun hp he => by cases c <;> exact WP.wp_monotone hp he
+
+@[simp] theorem EffSum.wp_inl {e₁ : Type u → Type v₁} {e₂ : Type u → Type v₂} [Assertion Pred] [Assertion EPred]
+    [WP (e₁ α) α Pred EPred] [WP (e₂ α) α Pred EPred] (c : e₁ α) :
+    wp (EffSum.inl (e₂ := e₂) c) = wp c :=
+  PredTrans.apply_mk
+
+@[simp] theorem EffSum.wp_inr {e₁ : Type u → Type v₁} {e₂ : Type u → Type v₂} [Assertion Pred] [Assertion EPred]
+    [WP (e₁ α) α Pred EPred] [WP (e₂ α) α Pred EPred] (c : e₂ α) :
+    wp (EffSum.inr (e₁ := e₁) c) = wp c :=
+  PredTrans.apply_mk
 
 instance instLawfulEffWPSum [Monad m] [Assertion Pred] [Assertion EPred]
     [WPMonad m Pred EPred]
@@ -68,9 +84,13 @@ instance instLawfulEffWPSum [Monad m] [Assertion Pred] [Assertion EPred]
     [∀ α, WP (e₁ α) α Pred EPred] [∀ α, WP (e₂ α) α Pred EPred]
     [LawfulEffWP e₁ m Pred EPred] [LawfulEffWP e₂ m Pred EPred] :
     LawfulEffWP (EffSum e₁ e₂) m Pred EPred where
-  ewp_le_wp_interp c post epost :=
+  ewp_le_wp_interp c post epost := by
     match c with
-    | .inl c => LawfulEffWP.ewp_le_wp_interp (m := m) c post epost
-    | .inr c => LawfulEffWP.ewp_le_wp_interp (m := m) c post epost
+    | .inl c =>
+      rw [EffSum.wp_inl]
+      exact LawfulEffWP.ewp_le_wp_interp (m := m) c post epost
+    | .inr c =>
+      rw [EffSum.wp_inr]
+      exact LawfulEffWP.ewp_le_wp_interp (m := m) c post epost
 
 end

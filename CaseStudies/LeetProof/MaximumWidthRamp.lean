@@ -480,11 +480,12 @@ prove_correct maximumWidthRamp by
       simp only [decide_eq_true_eq] at popping
       exact (popWhile_cons_not_le _ _ _ _ _ popping).symm.trans continuation
   case scan_inv =>
-    have hj_lt : j - 1 < i := by omega
+    rename_i j₀ _ _
+    have hj_lt : j₀ - 1 < i := by omega
     subst done_i
-    have hj_eq : (j : Int) - 1 = ((j - 1 : Nat) : Int) := by omega
+    have hj_eq : (j₀ : Int) - 1 = ((j₀ - 1 : Nat) : Int) := by omega
     rw [hj_eq] at scan_inv
-    have hstep := scanInvariant_step _ st (j - 1) _ _ scan_inv hj_lt st_inv.2
+    have hstep := scanInvariant_step _ st (j₀ - 1) _ _ scan_inv hj_lt st_inv.2
     have hst := congrArg Prod.fst popped
     have hbest := congrArg Prod.snd popped
     simp only at hst hbest

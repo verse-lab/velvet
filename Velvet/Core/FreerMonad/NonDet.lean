@@ -47,12 +47,18 @@ noncomputable instance instEffWPPick [Monad m] [Assertion Pred] [∀ (P : Pred),
     [Assertion EPred] [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
     [WPPartial m Pred EPred div_post div_pre] :
     WP (PickEff mode m α) α Pred EPred where
-  wpTrans c := ⟨fun post epost => match c with
-    | @PickEff.pick _ _ _ p _ => mode.choice p post (div_pre epost)⟩
-  wp_trans_monotone c post post' epost epost' he hp := by
+  trans c := PredTrans.mk (fun post epost => match c with
+    | @PickEff.pick _ _ _ p _ => mode.choice p post (div_pre epost)) fun hp he => by
     cases c
     exact choice_mono mode _ hp
       (NonDetT.div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) he)
+
+@[simp] theorem PickEff.wp_pick [Monad m] [Assertion Pred] [∀ (P : Pred), PreservesSup (meet P)]
+    [Assertion EPred] [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
+    [WPPartial m Pred EPred div_post div_pre] (τ : Type u) (p : τ → Prop) [Findable p] :
+    wp (PickEff.pick (mode := mode) (m := m) τ p) =
+      fun post epost => mode.choice p post (div_pre epost) :=
+  PredTrans.apply_mk
 
 section Sound
 variable [Monad m] [CCPOBot m] [∀ γ, CCPO (m γ)] [CCPOBotLawful m]
@@ -85,8 +91,8 @@ instance instLawfulEffWPPickDemonic [∀ (P : Pred), PreservesSup (meet P)] :
   ewp_le_wp_interp c post epost := by
     match c with
     | @PickEff.pick _ _ _ p wf =>
-      rw [WP.wpTrans, instEffWPPick]
-      simp only [le_iff_forall_le_1, interp]
+      rw [PickEff.wp_pick (div_post := div_post)]
+      simp only [le_pi_eq_forall, interp]
       intro post1 epost1
       rw [choice_demonic]
       split
@@ -146,7 +152,9 @@ omit [CCPOBot m] [MonoBind m] [CCPOBotLawful m] in
 theorem NonDetF.wp_pickSuchThat (τ : Type u) (p : τ → Prop) [wf : Findable p]
     (name : Lean.Name) (post : τ → Pred) (epost : EPred) :
     FreerMonad.wp (m := m) (NonDetF.pickSuchThat (mode := mode) (m := m) τ p name) post epost =
-      mode.choice p post (div_pre epost) := rfl
+      mode.choice p post (div_pre epost) := by
+  simp only [NonDetF.pickSuchThat, FreerMonad.wp, EffSum.wp_inr,
+    PickEff.wp_pick (div_post := div_post)]
 
 /-- **Payoff.** Demonic soundness for the Freer encoding is the generic
 `FreerMonad.soundness`; no separate induction over the non-determinism syntax. -/
@@ -159,7 +167,7 @@ theorem NonDetF.demonic_soundness {α : Type u} (c : DemonicF m α)
 theorem NonDetF.demonic_refines {α : Type u} {pre : Pred} {s : DemonicF m α}
     {post : α → Pred} {epost : EPred} :
     Triple s pre post epost → Triple s.interp pre post epost :=
-  fun tr => Triple.intro (PartialOrder.rel_trans tr.le_wp
+  fun tr => Triple.intro (PartialOrder.rel_trans (FreerMonad.wp_eq (m := m) s post epost ▸ tr.le_wp)
     (NonDetF.demonic_soundness (div_post := div_post) (div_pre := div_pre) s post epost))
 
 end Specs
@@ -190,13 +198,10 @@ theorem NonDetT.wp_toFreer {α : Type u} (x : NonDetT mode m α)
   induction x with
   | pure x => rfl
   | vis c f ih =>
-      show Std.WP.wp c (fun b => FreerMonad.wp (f b).toFreer post epost) epost = _
-      simp only [ih]
-      rfl
+      simp only [NonDetT.toFreer, FreerMonad.wp, EffSum.wp_inl, BaseEff.wp_mk, NonDetT.wp, ih]
   | pickCont τ p f ih =>
-      show mode.choice p (fun t => FreerMonad.wp (f t).toFreer post epost) (div_pre epost) = _
-      simp only [ih]
-      rfl
+      simp only [NonDetT.toFreer, FreerMonad.wp, EffSum.wp_inr,
+        PickEff.wp_pick (div_post := div_post), NonDetT.wp, ih]
   | repeatCont init f cont f_ih cont_ih =>
       dsimp only [NonDetT.toFreer, FreerMonad.wp, NonDetT.wp]
       simp only [f_ih, cont_ih]
@@ -210,10 +215,8 @@ theorem NonDetT.triple_iff_toFreer {α : Type u} {x : NonDetT mode m α} {pre : 
   letI := FreerMonad.wpMonadInst (m := m) (e := NonDetEff mode m)
     (div_post := div_post) (div_pre := div_pre)
   constructor <;> intro h <;> refine ⟨?_⟩ <;> have h := h.le_wp
-  · change pre ⊑ FreerMonad.wp (m := m) x.toFreer post epost
-    rwa [NonDetT.wp_toFreer]
-  · change pre ⊑ FreerMonad.wp (m := m) x.toFreer post epost at h
-    rwa [NonDetT.wp_toFreer] at h
+  · rwa [FreerMonad.wp_eq, NonDetT.wp_toFreer, ← NonDetT.wp_eq]
+  · rwa [FreerMonad.wp_eq, NonDetT.wp_toFreer, ← NonDetT.wp_eq] at h
 
 end Bridge
 

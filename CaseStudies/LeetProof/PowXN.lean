@@ -159,22 +159,24 @@ theorem modularPow_correct (x : Int) (n : Nat) (p : Int) (hp : 0 < p) :
 
 prove_correct powMod by
   velvet_vcgen [powMod, postcondition]
-  case continuation => simp [modularPow]
+  case continuation => simp [modularPow, base, acc]
   case powered =>
     subst exp
     simp [modularGo] at continuation
     rw [continuation]
     exact modularPow_correct _ _ _ positive_modulus
-  case exponent => omega
+  case exponent => simp only [exp]; omega
   case continuation =>
-    cases exp with
+    rename_i base₀ exp₀ acc₀
+    cases exp₀ with
     | zero => contradiction
-    | succ exp' => simpa [modularGo, odd] using continuation
-  case exponent => omega
+    | succ exp' => simpa [modularGo, odd, base, exp, acc] using continuation
+  case exponent => simp only [exp]; omega
   case continuation =>
-    cases exp with
+    rename_i base₀ exp₀
+    cases exp₀ with
     | zero => contradiction
-    | succ exp' => simpa [modularGo, odd] using continuation
+    | succ exp' => simpa [modularGo, odd, base, exp] using continuation
   case continuation => exact continuation
   case finished => omega
 

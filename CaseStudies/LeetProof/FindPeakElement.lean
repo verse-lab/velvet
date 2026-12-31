@@ -100,10 +100,10 @@ prove_correct findPeakElement by
     unfold precondition at valid
     omega
   case is_peak =>
-    rename_i nums
+    rename_i nums _
     exact exit_is_peak nums lo hi bounds left_slope right_slope done
   case right_slope =>
-    rename_i nums
+    rename_i nums _
     exact right_slope_preserved nums (lo + (hi - lo) / 2) valid (by omega) go_right
 
 end Proof

@@ -1,5 +1,6 @@
 module
 
+public import Velvet.Core.VCGen.RIntro
 public import Velvet.Core.VCGen.Util
 public import Velvet.Core.VCGen.Progress
 public import Velvet.Core.VCGen.HypNaming

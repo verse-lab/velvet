@@ -205,7 +205,7 @@ public theorem addToReaderLimit_correct :
         initial ≤ limit ∧ final = initial + triangular limit)
       estack⟨⟩ := by
   velvet_vcgen [addToReaderLimit] with try finish
-  all_goals (dsimp [triangular]; omega)
+  all_goals (dsimp +zetaDelta [triangular]; omega)
 
 /- A zero-binder monad stack (`Id`): `requires`/`ensures` are plain `Prop`s with no binders. -/
 method idNoBinders returns (res : Nat) in Id

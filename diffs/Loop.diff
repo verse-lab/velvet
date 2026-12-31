@@ -1,6 +1,6 @@
 --- a/src/lean/Std/WP/Gadget/ForIn.lean
 +++ b/Velvet/Core/Loop/Gadgets.lean+Velvet/Core/Loop/Specs.lean
-@@ -1,232 +1,1106 @@
+@@ -1,232 +1,1097 @@
 -/-
 -Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 -Released under Apache 2.0 license as described in the file LICENSE.
@@ -11,6 +11,7 @@
 -prelude
 -public import Init.BinderNameHint
 +public import Velvet.Core.Specs
++public import Velvet.Core.Ghost
 +public import Velvet.Core.Partial
 +public import Std.WP
 +public import Std.WP.Gadget.ForIn
@@ -60,8 +61,8 @@
  
 -universe u u₁ u₂ v w
 -variable {α : Type u₁} {β : Type (max u₁ u₂)} {m : Type (max u₁ u₂) → Type v}
--  {Pred : Type (max u₁ u₂)} {EPred : Type (max u₁ u₂)}
--variable [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+-  {Pred : Type (max u₁ u₂)} {EPosts : Type (max u₁ u₂)}
+-variable [Monad m] [Assertion Pred] [Assertion EPosts] [WPMonad m Pred EPosts]
 +/-!
 +## Gadgets
  
@@ -160,18 +161,45 @@
 +    (done : List α → β → Pred) : m β :=
    forIn' xs init f
  
+-end Gadget
 +set_option linter.unusedVariables false in
 +/-- `forLoopWithInvariantAndDone` for a body that can `return`.
-+
+ 
+-open Gadget
 +    for x in xs
 +      invariant s_ok: s = __pref.length
 +      done_with fin: s = xs.length
 +    do
 +      if x = 0 then return 0
 +      s := s + 1
-+
+ 
+-/-! ## Specifications -/
 +becomes
-+
+ 
+-@[spec]
+-theorem Spec.forInPure {ρ : Type w} [ForIn m ρ α] [ForIn Id ρ α]
+-    [PureForIn m ρ α]
+-    {xs : ρ} {init : β} {f : α → β → m (ForInStep β)}
+-    (inv : Invariant α β Pred)
+-    {eposts : EPosts}
+-    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
+-      Triple
+-        (f cur b)
+-        (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
+-          binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
+-          inv pref (cur :: suff) b)
+-        (fun r => match r with
+-          | .yield b' => inv (pref ++ [cur]) suff b'
+-          | .done b' => inv (ForIn.toList xs) [] b')
+-        eposts) :
+-    Triple
+-      (forInPureWithInvariant xs init f inv)
+-      (inv [] (ForIn.toList xs) init)
+-      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
+-      eposts := by
+-  unfold forInPureWithInvariant
+-  rw [PureForIn.forIn_eq]
+-  exact Spec.forIn_list inv step
 +    forLoopWithInvariantAndDoneReturning xs (none, s)
 +      (fun x h_mem (r?, s) =>
 +        if x = 0 then pure (ForInStep.done (some 0, s)) else pure (ForInStep.yield (none, s + 1)))
@@ -183,18 +211,45 @@
 +    (inv : List α → α → List α → τ → Pred)
 +    (done : List α → τ → Pred) : m (Option γ × τ) :=
 +  forIn' xs init f
-+
+ 
+-@[spec]
+-theorem Spec.forInPure' {ρ : Type w} {d : Membership α ρ} [ForIn' m ρ α d]
+-    [ForIn Id ρ α] [LawfulMemForInId ρ α] [PureForIn' m ρ α]
+-    {xs : ρ} {init : β} {f : (a : α) → a ∈ xs → β → m (ForInStep β)}
+-    (inv : Invariant α β Pred)
+-    {eposts : EPosts}
+-    (step : ∀ pref cur suff (h : ForIn.toList xs = pref ++ cur :: suff) b,
+-      Triple
+-        (f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [h])) b)
+-        (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
+-          binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
+-          inv pref (cur :: suff) b)
+-        (fun r => match r with
+-          | .yield b' => inv (pref ++ [cur]) suff b'
+-          | .done b' => inv (ForIn.toList xs) [] b')
+-        eposts) :
+-    Triple
+-      (forInPureWithInvariant' xs init f inv)
+-      (inv [] (ForIn.toList xs) init)
+-      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
+-      eposts := by
+-  unfold forInPureWithInvariant'
+-  rw [PureForIn'.forIn'_eq]
+-  exact Spec.forIn'_list inv step
 +set_option linter.unusedVariables false in
 +/-- A `while` loop in partial correctness. The body exits with `ForInStep.done` once the condition
 +fails, and `done?` is the `done_with` clause, with the invariants.
-+
+ 
+-section Loop
 +    while i < n
 +      invariant bound: i ≤ n
 +    do
 +      i := i + 1
-+
+ 
+-universe uₚ uₑ uq uγ uf
 +becomes
-+
+ 
+-namespace Gadget
 +    whileLoopPartial i
 +      (fun () i => if h_loop : i < n then pure (ForInStep.yield (i + 1)) else pure (ForInStep.done i))
 +      (fun i => ⌜⟪bound : i ≤ n⟫⌝) none -/
@@ -203,10 +258,17 @@
 +    (init : β) (f : Unit → β → m (ForInStep β))
 +    (inv : β → Pred) (done? : Option (β → Pred)) : m β :=
 +  forIn PartialLoop.mk init f
-+
-+set_option linter.unusedVariables false in
+ 
+ set_option linter.unusedVariables false in
+-/-- A `repeat` loop annotated with the loop invariant that `vcgen` reads from the `inv` argument.
+-It is definitionally `forIn l init f`, so the annotation is erased at runtime. The invariant takes
+-the loop's `exit` flag, `false` while the loop iterates and `true` once it is done. -/
+-@[inline] def forInLoopWithInvariant {β : Type u} {m : Type u → Type v} {Pred : Type uₚ}
+-    [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
+-    (inv : WhileInvariant β Pred) : m β :=
+-  forIn l init f
 +/-- `whileLoopPartial` for a body that can `return`.
-+
+ 
 +    while i < n
 +      invariant bound: i ≤ n
 +      done_with fin: i = n
@@ -228,9 +290,17 @@
 +    (inv : τ → Pred) (done? : Option (τ → Pred)) : m (Option γ × τ) :=
 +  forIn PartialLoop.mk init f
 +
-+set_option linter.unusedVariables false in
+ set_option linter.unusedVariables false in
+-/-- A `repeat` loop annotated with the termination measure that `vcgen` reads from the `var`
+-argument. It is definitionally `forIn l init f`, so the annotation is erased at runtime. The measure
+-is the function a `Variant` is built from, so that the assertion language it evaluates in is
+-the one the specification is applied at. -/
+-@[inline] def forInLoopWithVariant {β : Type u} {m : Type u → Type v} {Fun : Type}
+-    [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
+-    (var : β → Fun) : m β :=
+-  forIn l init f
 +/-- A `while` loop with a `decreasing` measure, in total correctness.
-+
+ 
 +    while i < n
 +      invariant bound: i ≤ n
 +      decreasing n - i
@@ -243,15 +313,24 @@
 +    whileLoopTotal i
 +      (fun () i => if h_loop : i < n then pure (ForInStep.yield (i + 1)) else pure (ForInStep.done i))
 +      (fun i => ⌜⟪bound : i ≤ n⟫⌝) (some fun i => ⌜⟪bound : i ≤ n⟫⌝ ⊓ ⌜⟪fin : i = n⟫⌝)
-+      (fun i => ⟪termination : n - i⟫) -/
++      (Ghost.mk fun i => ⟪termination : n - i⟫) -/
 +@[expose, inline] public def whileLoopTotal {β : Type u} {Pred : Type u₁} {m : Type u → Type v} [ForIn m Lean.Loop Unit]
 +    (init : β) (f : Unit → β → m (ForInStep β))
-+    (inv : β → Pred) (done? : Option (β → Pred)) (measure : β → Named.Measure) : m β :=
++    (inv : β → Pred) (done? : Option (β → Pred)) (measure : Ghost (β → Named.Measure)) : m β :=
 +  forIn Lean.Loop.mk init f
 +
-+set_option linter.unusedVariables false in
+ set_option linter.unusedVariables false in
+-/-- A `repeat` loop annotated with the loop invariant and the termination measure that `vcgen` reads
+-from the `inv` and `var` arguments. It is definitionally `forIn l init f`, so the annotations are
+-erased at runtime. The invariant takes the loop's `exit` flag, `false` while the loop iterates and
+-`true` once it is done. The measure is the function a `Variant` is built from, so that the
+-assertion language it evaluates in is the one the specification is applied at. -/
+-@[inline] def forInLoopWithInvariantAndVariant {β : Type u} {m : Type u → Type v} {Pred : Type uₚ}
+-    {Fun : Type} [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
+-    (inv : WhileInvariant β Pred) (var : β → Fun) : m β :=
+-  forIn l init f
 +/-- `whileLoopTotal` for a body that can `return`.
-+
+ 
 +    while i < n
 +      invariant bound: i ≤ n
 +      decreasing n - i
@@ -266,19 +345,22 @@
 +        if h_loop : i < n then
 +          if i = 5 then pure (ForInStep.done (some 5, i)) else pure (ForInStep.yield (none, i + 1))
 +        else pure (ForInStep.done (none, i)))
-+      (fun i => ⌜⟪bound : i ≤ n⟫⌝) none (fun i => ⟪termination : n - i⟫) -/
++      (fun i => ⌜⟪bound : i ≤ n⟫⌝) none (Ghost.mk fun i => ⟪termination : n - i⟫) -/
 +@[expose, inline] public def whileLoopTotalReturning {γ τ : Type u} {Pred : Type u₁} {m : Type u → Type v}
 +    [ForIn m Lean.Loop Unit]
 +    (init : Option γ × τ) (f : Unit → Option γ × τ → m (ForInStep (Option γ × τ)))
 +    (inv : τ → Pred) (done? : Option (τ → Pred))
-+    (measure : τ → Named.Measure) : m (Option γ × τ) :=
++    (measure : Ghost (τ → Named.Measure)) : m (Option γ × τ) :=
 +  forIn Lean.Loop.mk init f
 +
  end Gadget
  
+-variable {β : Type u} {m : Type u → Type v} {Pred : Type uₚ} {EPosts : Type uₑ}
+-variable [Monad m] [Lean.Order.MonadTail m] [Assertion Pred] [Assertion EPosts]
+-  [WPMonad m Pred EPosts]
 +end Loop
 +module
-+
+ 
 +public import Velvet.Core.Loop.Gadgets
 +
 +/-!
@@ -306,6 +388,8 @@
 +  compiles to its own matcher, and `vcgen` cannot unify the matchers of different theorems. Sym
 +  unfolds reducible definitions when it loads a spec, and `vcgen` reduces the `match` once the
 +  body's `ForInStep` is known, so the VCs state `inv i'` or `Q i` directly.
++- Each `@[spec]` theorem's docstring names its gadget, whose docstring shows the loop it comes
++  from.
 +- Facts about the cursor are wrapped in `Named.mk` (`h_mem`, `h_prefix`, `h_last`, `h_empty`,
 +  `h_nonempty`), so they become hypotheses with those names.
 +
@@ -335,23 +419,10 @@
 +
 +namespace Loop
 +
- open Gadget
- 
--/-! ## Specifications -/
++open Gadget
++
 +/-! ## Fixed-point loop rules -/
- 
--@[spec]
--theorem Spec.forInPure {ρ : Type w} [ForIn m ρ α] [ForIn Id ρ α]
--    [PureForIn m ρ α]
--    {xs : ρ} {init : β} {f : α → β → m (ForInStep β)}
--    (inv : Invariant α β Pred)
--    {epost : EPred}
--    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
--      Triple
--        (f cur b)
--        (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
--          binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
--          inv pref (cur :: suff) b)
++
 +/-- Generic partial-correctness rule for `forIn.loop` over any monad satisfying `WPPartial`. -/
 +public theorem forInLoop_partial
 +    {Pred : Type u₁} {EPred : Type u₂} {div_post : EPred} {div_pre : EPred → Pred}
@@ -394,7 +465,7 @@
 +  have h2 : wp (f () b) (fun r => match r with
 +      | .yield b' => inv (.inl b')
 +      | .done b' => inv (.inr b')) einv ⊑ wp (f () b) (fun r => wp (k r) post einv) einv := by
-+    apply WP.wp_consequence (f () b) _ _ einv hk
++    exact WP.wp_monotone_post hk
 +  have h3 : wp (f () b) (fun r => wp (k r) post einv) einv ⊑ wp (f () b >>= k) post einv := by
 +    exact WPMonad.bind_le_wp_bind (f () b) k post einv
 +  exact PartialOrder.rel_trans h1 (PartialOrder.rel_trans h2 h3)
@@ -409,18 +480,7 @@
 +    (inv : ForInStep β → Pred) (measure : β → Nat) (einv : EPred)
 +    (step : ∀ b,
 +      Triple (f () b) (inv (.yield b))
-         (fun r => match r with
--          | .yield b' => inv (pref ++ [cur]) suff b'
--          | .done b' => inv (ForIn.toList xs) [] b')
--        epost) :
--    Triple
--      (forInPureWithInvariant xs init f inv)
--      (inv [] (ForIn.toList xs) init)
--      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
--      epost := by
--  unfold forInPureWithInvariant
--  rw [PureForIn.forIn_eq]
--  exact Spec.forIn_list inv step
++        (fun r => match r with
 +          | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
 +          | .done b' => inv (.done b')) einv) :
 +    Triple (Loop.forIn.loop f init) (inv (.yield init))
@@ -456,50 +516,35 @@
 +      change inv (.yield b') ⊓ ⌜measure b' < measure b⌝ ⊑
 +        wp (Loop.forIn.loop f b') (fun b => inv (.done b)) einv
 +      rw [meet_comm]
-+      apply ofProp_meet_le_left
++      apply CompleteLattice.ofProp_meet_le
 +      intro hlt
 +      exact (ih b' hlt).le_wp
- 
--@[spec]
--theorem Spec.forInPure' {ρ : Type w} {d : Membership α ρ} [ForIn' m ρ α d]
--    [ForIn Id ρ α] [LawfulMemForInId ρ α] [PureForIn' m ρ α]
--    {xs : ρ} {init : β} {f : (a : α) → a ∈ xs → β → m (ForInStep β)}
--    (inv : Invariant α β Pred)
++
 +
 +/-! ## What one iteration establishes -/
 +
 +section StepPost
 +variable {β : Type u} {Pred : Type u₁} [Assertion Pred]
 +
-+/-- The postcondition of one loop iteration: continuing (`.yield`) establishes `next`, and leaving
-+the loop (`.done`, from `break`, `return` or a `while` condition turning false) establishes
-+`exit`. For example, `stepPost inv Q (.yield i')` reduces to `inv i'`, and
-+`stepPost inv Q (.done i)` to `Q i`. -/
++/-- `stepPost inv Q (.yield i')` is `inv i'`, and `stepPost inv Q (.done i)` is `Q i`. -/
 +@[expose, reducible] public def stepPost (next exit : β → Pred) : ForInStep β → Pred
 +  | .yield b' => next b'
 +  | .done b' => exit b'
 +
-+/-- `stepPost` for a loop with a termination measure: continuing from `b` re-establishes `inv`
-+and decreases `measure`. For example, with `measure i = ⟪termination : n - i⟫`,
-+`stepPostDecreasing inv measure Q i (.yield i')` reduces to
++/-- `stepPost` that also decreases the measure: `.yield i'` gives
 +`⌜⟪termination : n - i' < n - i⟫⌝ ⊓ inv i'`. -/
 +@[expose, reducible] public noncomputable def stepPostDecreasing (inv : β → Pred)
 +    (measure : β → Named.Measure) (exit : β → Pred) (b : β) : ForInStep β → Pred :=
 +  stepPost (fun b' => match measure b, measure b' with
 +    | ⟨name, stx, current⟩, ⟨_, _, next⟩ => ⌜Named.mk name stx (next < current)⌝ ⊓ inv b') exit
 +
-+/-- `inv` on the mutable variables of a state that has not returned. A loop only continues from
-+such states, since a `return` leaves it. For example, `noReturn inv (none, s)` reduces to `inv s`,
-+and `noReturn inv (some r, s)` to `⊥`. -/
++/-- `noReturn inv (none, s)` is `inv s`, and `noReturn inv (some r, s)` is `⊥`. -/
 +@[expose, reducible] public noncomputable def noReturn {γ τ : Type u} (inv : τ → Pred) :
 +    Option γ × τ → Pred
 +  | (none, s) => inv s
 +  | (some _, _) => ⊥
 +
-+/-- Where leaving a loop whose body can `return` leads: a `return` (the slot holds a value) to the
-+code after the loop, which returns it, and any other exit to `done`. For example,
-+`onExit Q done (some r, s)` reduces to `Q (some r, s)`, and `onExit Q done (none, s)` to
-+`done s`. -/
++/-- `onExit Q done (some r, s)` is `Q (some r, s)`, and `onExit Q done (none, s)` is `done s`. -/
 +@[expose, reducible] public def onExit {γ τ : Type u} (Q : Option γ × τ → Pred) (done : τ → Pred) :
 +    Option γ × τ → Pred
 +  | (some r, s) => Q (some r, s)
@@ -514,19 +559,13 @@
 +    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
 +    {α : Type u} {x : m α} {P : Pred} {Q Q' : α → Pred} {epost : EPred}
 +    (h : Triple x P Q epost) (hQ : ∀ a, Q a ⊑ Q' a) : Triple x P Q' epost :=
-+  ⟨PartialOrder.rel_trans h.le_wp (WP.wp_consequence x Q Q' epost hQ)⟩
++  ⟨PartialOrder.rel_trans h.le_wp (WP.wp_monotone_post hQ)⟩
 +
 +/-- A loop that ends in `onExit Q done` ends in `Q`, once `done` leads to `Q`. -/
 +public theorem triple_onExit {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
 +    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
 +    {γ τ : Type u} {x : m (Option γ × τ)} {P : Pred} {Q : Option γ × τ → Pred} {done : τ → Pred}
-     {epost : EPred}
--    (step : ∀ pref cur suff (h : ForIn.toList xs = pref ++ cur :: suff) b,
--      Triple
--        (f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [h])) b)
--        (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
--          binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
--          inv pref (cur :: suff) b)
++    {epost : EPred}
 +    (h : Triple x P (onExit Q done) epost) (hD : ∀ s, binderNameHint s done (done s) ⊑ Q (none, s)) :
 +    Triple x P Q epost :=
 +  triple_post_le h fun b => by
@@ -622,33 +661,21 @@
 +  have step' : ∀ b (mb : loopMeasure.γ),
 +      Triple (f () b)
 +        (loopMeasure.EvalsTo b mb ⊓ inv' false b)
-         (fun r => match r with
--          | .yield b' => inv (pref ++ [cur]) suff b'
--          | .done b' => inv (ForIn.toList xs) [] b')
--        epost) :
--    Triple
--      (forInPureWithInvariant' xs init f inv)
--      (inv [] (ForIn.toList xs) init)
--      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
--      epost := by
--  unfold forInPureWithInvariant'
--  rw [PureForIn'.forIn'_eq]
--  exact Spec.forIn'_list inv step
++        (fun r => match r with
 +          | .yield b' => loopMeasure.EvalsBelow b' mb ⊓ inv' false b'
 +          | .done b' => inv' true b')
 +        einv := by
 +    intro b mb
 +    apply Triple.intro
-+    apply ofProp_meet_le_left
++    apply CompleteLattice.ofProp_meet_le
 +    intro h
 +    subst mb
 +    have natRel (a b : Nat) : WellFoundedRelation.rel a b = (a < b) := rfl
 +    simpa [Named.mk_eq, loopMeasure, inv', WhileInvariant.mk_apply,
 +      Variant.evalsBelow_ofMeasure, natRel] using (step₀ b).le_wp
 +  exact Spec.forIn_loop (l := Lean.Loop.mk) (init := init) loopMeasure inv' einv step'
- 
--section Loop
-+/-- A partial-correctness `while` loop without `done_with`: every exit goes straight to the code
++
++/-- The spec for `Gadget.whileLoopPartial` without `done_with`: every exit goes straight to the code
 +after the loop. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopPartial
@@ -662,9 +689,8 @@
 +    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (stepPost inv Q) einv) :
 +    Triple (Gadget.whileLoopPartial init f inv none) (inv init) Q einv :=
 +  whileLoopPartial_core inv Q hdiv step
- 
--universe uₚ uₑ uq uγ uf
-+/-- A partial-correctness `while` loop with `done_with`: every exit establishes `done`, which the
++
++/-- The spec for `Gadget.whileLoopPartial` with `done_with`: every exit establishes `done`, which the
 +code after the loop starts from. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopPartialAndDone
@@ -679,11 +705,9 @@
 +    Triple (Gadget.whileLoopPartial init f inv (some done)) (inv init)
 +      (fun b => binderNameHint b done <| done b) einv :=
 +  whileLoopPartial_core inv done hdiv step
- 
--namespace Gadget
-+/-- A partial-correctness `while` loop with `done_with` whose body can `return`: a `return` goes
-+straight to the code after the loop, and every other exit establishes `done`. The loop only
-+continues from states that have not returned, so its step is over the mutable variables `s`. -/
++
++/-- The spec for `Gadget.whileLoopPartialReturning` with `done_with`: a `return` goes straight to the
++code after the loop, and every other exit establishes `done`. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopPartialAndDoneReturning
 +    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
@@ -701,17 +725,9 @@
 +  triple_onExit (whileLoopPartial_core (noReturn inv) _ (noReturn_le hdiv)
 +    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => stepPost (noReturn inv) (onExit Q done))
 +      step)) hD
- 
--set_option linter.unusedVariables false in
--/-- A `repeat` loop annotated with the loop invariant that `vcgen` reads from the `inv` argument.
--It is definitionally `forIn l init f`, so the annotation is erased at runtime. The invariant takes
--the loop's `exit` flag, `false` while the loop iterates and `true` once it is done. -/
--@[inline] def forInLoopWithInvariant {β : Type u} {m : Type u → Type v} {Pred : Type uₚ}
--    [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
--    (inv : WhileInvariant β Pred) : m β :=
--  forIn l init f
-+/-- A partial-correctness `while` loop without `done_with` whose body can `return`: every exit goes
-+straight to the code after the loop. -/
++
++/-- The spec for `Gadget.whileLoopPartialReturning` without `done_with`: every exit goes straight to
++the code after the loop. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopPartialReturning
 +    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
@@ -727,17 +743,8 @@
 +    Triple (Gadget.whileLoopPartialReturning init f inv none) (noReturn inv init) Q einv :=
 +  whileLoopPartial_core (noReturn inv) Q (noReturn_le hdiv)
 +    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => stepPost (noReturn inv) Q) step)
- 
--set_option linter.unusedVariables false in
--/-- A `repeat` loop annotated with the termination measure that `vcgen` reads from the `var`
--argument. It is definitionally `forIn l init f`, so the annotation is erased at runtime. The measure
--is the function a `Variant` is built from, so that the assertion language it evaluates in is
--the one the specification is applied at. -/
--@[inline] def forInLoopWithVariant {β : Type u} {m : Type u → Type v} {Fun : Type}
--    [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
--    (var : β → Fun) : m β :=
--  forIn l init f
-+/-- A total-correctness `while` loop without `done_with`: every exit goes straight to the code
++
++/-- The spec for `Gadget.whileLoopTotal` without `done_with`: every exit goes straight to the code
 +after the loop. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopTotal
@@ -749,20 +756,10 @@
 +    (inv : β → Pred) (measure : β → Named.Measure)
 +    (step : ∀ b,
 +      Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure Q b) einv) :
-+    Triple (Gadget.whileLoopTotal init f inv none measure) (inv init) Q einv :=
++    Triple (Gadget.whileLoopTotal init f inv none (Ghost.mk measure)) (inv init) Q einv :=
 +  whileLoopTotal_core inv Q measure step
- 
--set_option linter.unusedVariables false in
--/-- A `repeat` loop annotated with the loop invariant and the termination measure that `vcgen` reads
--from the `inv` and `var` arguments. It is definitionally `forIn l init f`, so the annotations are
--erased at runtime. The invariant takes the loop's `exit` flag, `false` while the loop iterates and
--`true` once it is done. The measure is the function a `Variant` is built from, so that the
--assertion language it evaluates in is the one the specification is applied at. -/
--@[inline] def forInLoopWithInvariantAndVariant {β : Type u} {m : Type u → Type v} {Pred : Type uₚ}
--    {Fun : Type} [Monad m] (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
--    (inv : WhileInvariant β Pred) (var : β → Fun) : m β :=
--  forIn l init f
-+/-- A total-correctness `while` loop with `done_with`: every exit establishes `done`, which the
++
++/-- The spec for `Gadget.whileLoopTotal` with `done_with`: every exit establishes `done`, which the
 +code after the loop starts from. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopTotalAndDone
@@ -774,14 +771,12 @@
 +    (inv done : β → Pred) (measure : β → Named.Measure)
 +    (step : ∀ b,
 +      Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure done b) einv) :
-+    Triple (Gadget.whileLoopTotal init f inv (some done) measure) (inv init)
++    Triple (Gadget.whileLoopTotal init f inv (some done) (Ghost.mk measure)) (inv init)
 +      (fun b => binderNameHint b done <| done b) einv :=
 +  whileLoopTotal_core inv done measure step
- 
--end Gadget
-+/-- A total-correctness `while` loop with `done_with` whose body can `return`: a `return` goes
-+straight to the code after the loop, and every other exit establishes `done`. The loop only
-+continues from states that have not returned, so its step is over the mutable variables `s`. -/
++
++/-- The spec for `Gadget.whileLoopTotalReturning` with `done_with`: a `return` goes straight to the
++code after the loop, and every other exit establishes `done`. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopTotalAndDoneReturning
 +    {m : Type u → Type v} {Pred EPred : Type u}
@@ -795,16 +790,13 @@
 +      Triple (f () (none, s)) (binderNameHint s inv <| inv s)
 +        (stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
 +    (hD : ∀ s, binderNameHint s done (done s) ⊑ Q (none, s)) :
-+    Triple (Gadget.whileLoopTotalReturning init f inv (some done) measure) (noReturn inv init) Q einv :=
++    Triple (Gadget.whileLoopTotalReturning init f inv (some done) (Ghost.mk measure)) (noReturn inv init) Q einv :=
 +  triple_onExit (whileLoopTotal_core (noReturn inv) _ (fun b => measure b.2)
 +    (noReturn_step (inv := inv) (x := f ())
 +      (post := fun b => stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) b) step)) hD
- 
--variable {β : Type u} {m : Type u → Type v} {Pred : Type uₚ} {EPred : Type uₑ}
--variable [Monad m] [Lean.Order.MonadTail m] [Assertion Pred] [Assertion EPred]
--  [WPMonad m Pred EPred]
-+/-- A total-correctness `while` loop without `done_with` whose body can `return`: every exit goes
-+straight to the code after the loop. -/
++
++/-- The spec for `Gadget.whileLoopTotalReturning` without `done_with`: every exit goes straight to
++the code after the loop. -/
 +@[spec 1200]
 +public theorem Spec.whileLoopTotalReturning
 +    {m : Type u → Type v} {Pred EPred : Type u}
@@ -817,11 +809,11 @@
 +    (step : ∀ s,
 +      Triple (f () (none, s)) (binderNameHint s inv <| inv s)
 +        (stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :
-+    Triple (Gadget.whileLoopTotalReturning init f inv none measure) (noReturn inv init) Q einv :=
++    Triple (Gadget.whileLoopTotalReturning init f inv none (Ghost.mk measure)) (noReturn inv init) Q einv :=
 +  whileLoopTotal_core (noReturn inv) Q (fun b => measure b.2)
 +    (noReturn_step (inv := inv) (x := f ())
 +      (post := fun b => stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q b) step)
- 
++
 +/-! ## `for` loops with a state invariant -/
 +
 +/-- A `for` loop over a list whose invariant only mentions the loop state: every exit goes
@@ -855,15 +847,15 @@
 +  | cons => exact h
 +
 +set_option linter.unusedVariables false in
-+/-- A `for` loop with a state invariant: every exit goes straight to the code after the loop, and
-+so does running out of elements, from the invariant. -/
++/-- The spec for `Gadget.forLoopWithInvariant`: every exit goes straight to the code after the loop,
++and so does running out of elements, from the invariant. -/
  @[spec]
 -theorem Spec.forInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
 -    {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
 -    [NondetFun Pred Fun γ] [WellFoundedRelation γ] [∀ P : Pred, PreservesSup (meet P)]
 -    (measure : β → Fun)
 -    (inv : Bool → β → Pred)
--    (einv : EPred)
+-    (einv : EPosts)
 -    (step : ∀ b (mb : γ),
 +public theorem Spec.forLoopWithInvariant
 +    {α : Type u₁} {β : Type (max u₁ u₂)} {m : Type (max u₁ u₂) → Type v}
@@ -884,8 +876,8 @@
 +  rw [PureForIn'.forIn'_eq]
 +  exact Spec.forIn'_list_state_inv (init := init) inv Q step hEnd
 +
-+/-- A `for` loop with a state invariant whose body can `return`: every exit goes straight to the
-+code after the loop, and so does running out of elements, from the invariant. -/
++/-- The spec for `Gadget.forLoopWithInvariantReturning`: every exit goes straight to the code after
++the loop, and so does running out of elements, from the invariant. -/
 +@[spec]
 +public theorem Spec.forLoopWithInvariantReturning
 +    {α : Type u₁} {γ τ : Type (max u₁ u₂)} {m : Type (max u₁ u₂) → Type v}
@@ -1083,15 +1075,15 @@
 +  apply Triple.intro
 +  exact PartialOrder.rel_trans (Spec.forIn_init_le xs init inv done) (by cases xs <;> exact h.le_wp)
  
-+/-- A `for` loop with `done_with`: every exit establishes `done`, which the code after the loop
-+starts from. -/
++/-- The spec for `Gadget.forLoopWithInvariantAndDone`: every exit establishes `done`, which the code
++after the loop starts from. -/
  @[spec]
 -theorem Spec.forInLoop_invariant
 -    {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
 -    [∀ P : Pred, PreservesSup (meet P)]
 -    (measure : Variant β Pred)
 -    (inv : Bool → β → Pred)
--    (einv : EPred)
+-    (einv : EPosts)
 -    (step : ∀ b (mb : measure.γ),
 +public theorem Spec.forLoopWithInvariantAndDone
 +    {α : Type u₁} {β : Type (max u₁ u₂)} {m : Type (max u₁ u₂) → Type v}
@@ -1142,7 +1134,7 @@
 +  rw [PureForIn'.forIn'_eq]
 +  exact Spec.forIn'_list_inv_done (xs := ForIn.toList xs) (init := init) (f := fun a h b => f a ((LawfulMemForInId.mem_toList_iff).mp h) b) inv done step_mid step_last
  
-+/-- A `for` loop with `done_with` whose body can `return`: a `return` goes straight to the code
++/-- The spec for `Gadget.forLoopWithInvariantAndDoneReturning`: a `return` goes straight to the code
 +after the loop, and every other exit establishes `done`. -/
  @[spec]
 -theorem Spec.forInLoop_variant {Fun : Type} {γ : Type uγ'}
@@ -1150,7 +1142,7 @@
 -    [NondetFun Pred Fun γ] [WellFoundedRelation γ] [∀ P : Pred, PreservesSup (meet P)]
 -    (measure : β → Fun)
 -    (inv : WhileInvariant β Pred)
--    (einv : EPred)
+-    (einv : EPosts)
 -    (step : ∀ b (mb : γ),
 +public theorem Spec.forLoopWithInvariantAndDoneReturning
 +    {α : Type u₁} {γ τ : Type (max u₁ u₂)} {m : Type (max u₁ u₂) → Type v}

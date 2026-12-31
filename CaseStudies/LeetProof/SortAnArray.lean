@@ -522,11 +522,13 @@ theorem countSort_correct (nums : Array Int) (hpre : precondition nums) :
 prove_correct sortArray by
   velvet_vcgen [sortArray, postcondition] with try finish
   case count_continuation =>
-    rw [countGo.eq_def (i := i)] at count_continuation
+    rename_i counts₀ i₀
+    rw [countGo.eq_def (i := i₀)] at count_continuation
     simp only [counting, ↓reduceIte] at count_continuation
     exact count_continuation
   case push_continuation =>
-    have hrem : remaining = (remaining - 1) + 1 := by omega
+    rename_i remaining₀ cur₀
+    have hrem : remaining₀ = (remaining₀ - 1) + 1 := by omega
     conv at push_continuation =>
       lhs
       rw [hrem, pushMany_succ]
@@ -534,11 +536,12 @@ prove_correct sortArray by
   case emit_continuation =>
     rw [pushed, pushMany_zero] at push_continuation
     rw [push_continuation]
-    rw [emitGo.eq_def (cIdx := cIdx)] at emit_continuation
+    rename_i cIdx₀ _
+    rw [emitGo.eq_def (cIdx := cIdx₀)] at emit_continuation
     simp only [emitting, ↓reduceIte] at emit_continuation
     exact emit_continuation
   case sorted =>
-    rename_i nums
+    rename_i nums _ _
     rw [countGo.eq_def (i := i)] at count_continuation
     have hnot_cnt : ¬ i < nums.size := by omega
     simp only [hnot_cnt, ↓reduceIte] at count_continuation

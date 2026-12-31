@@ -166,7 +166,7 @@ theorem prodExcept_eq_prefix_mul_suffix (nums : Array Int) (i : Nat) (hi : i < n
 
 prove_correct productOfArrayExceptSelf by
   velvet_vcgen [productOfArrayExceptSelf, postcondition]
-  all_goals try simp_all [prefixProd_zero, suffixProd_self]
+  all_goals simp_all +zetaDelta [prefixProd_zero, suffixProd_self]
   all_goals try omega
   all_goals expose_names
   case correct_products =>
@@ -175,31 +175,31 @@ prove_correct productOfArrayExceptSelf by
     intro k hk
     simpa [getElem!_pos ans k (by omega)] using ans_done k hk
   case suff_val =>
-    exact (suffixProd_step nums j suffix_pass j_bounds).symm
+    exact (suffixProd_step nums j_1 suffix_pass j_bounds).symm
   case ans_prefix2 =>
     intro k hk
     simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
-      Array.getElem?_setIfInBounds_ne (by omega : j - 1 ≠ k)]
+      Array.getElem?_setIfInBounds_ne (by omega : j_1 - 1 ≠ k)]
     simpa only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?] using
       ans_prefix2 k (by omega)
   case ans_done =>
     intro k hp hq
-    by_cases hki : k = j - 1
+    by_cases hki : k = j_1 - 1
     · subst k
-      have hbound : j - 1 < ans.size := by omega
+      have hbound : j_1 - 1 < ans_3.size := by omega
       rw [Array.getElem_setIfInBounds_self]
-      simpa [Nat.sub_add_cancel (by omega : 1 ≤ j)] using
-        (prodExcept_eq_prefix_mul_suffix nums (j - 1) (by omega)).symm
+      simpa [Nat.sub_add_cancel (by omega : 1 ≤ j_1)] using
+        (prodExcept_eq_prefix_mul_suffix nums (j_1 - 1) (by omega)).symm
     · rw [Array.getElem_setIfInBounds_ne (by omega) (Ne.symm hki)]
       exact ans_done k (by omega) hq
   case pref_val =>
-    simpa [getElem!_pos nums i prefix_pass] using (prefixProd_succ nums i).symm
+    simpa [getElem!_pos nums i_1 prefix_pass] using (prefixProd_succ nums i_1).symm
   case ans_prefix =>
     intro k hk
-    by_cases hki : k = i
+    by_cases hki : k = i_1
     · subst k
       simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
-        Array.getElem?_setIfInBounds_self_of_lt (by omega : i < ans.size), Option.getD_some]
+        Array.getElem?_setIfInBounds_self_of_lt (by omega : i_1 < ans_2.size), Option.getD_some]
     · simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
         Array.getElem?_setIfInBounds_ne (Ne.symm hki)]
       simpa only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?] using

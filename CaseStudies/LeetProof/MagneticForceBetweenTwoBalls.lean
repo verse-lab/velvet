@@ -296,6 +296,7 @@ prove_correct maxDistance by
   velvet_vcgen [maxDistance]
   case bs_bounds =>
     have : 2 ≤ _ := Nat.le_trans valid.1 valid.2.1
+    simp only [hiInit, n]
     omega
   case bs_lo_feasible =>
     rename_i position m
@@ -339,7 +340,7 @@ prove_correct maxDistance by
   case bs_bounds =>
     omega
   case bs_lo_feasible =>
-    rename_i position m
+    rename_i position m _
     have hcnteq : cnt = m := by omega
     rcases gr_witness with ⟨idxs, hsize, hinc, hinrange, hdist, _⟩
     rw [hcnteq] at hsize
@@ -355,7 +356,7 @@ prove_correct maxDistance by
   case bs_lo_feasible =>
     exact bs_lo_feasible
   case bs_hi1_infeasible =>
-    have hmid_eq : (lo + hi + 1) / 2 - 1 + 1 = (lo + hi + 1) / 2 := by omega
+    have hmid_eq : hi + 1 = mid := by omega
     rw [hmid_eq]
     intro ⟨idxs, hsize, hinc, hinrange, hdist⟩
     have hcnt_lt : cnt < idxs.size := by omega
@@ -371,22 +372,23 @@ prove_correct maxDistance by
   case gr_cnt_bounds =>
     omega
   case gr_witness =>
-    rename_i position m
+    rename_i position m _ cnt₀ i₀
     rcases gr_witness with ⟨idxs, hsize, hinc, hinrange, hdist, hlast_idx, hlast_pos⟩
-    exact greedy_step_witness position valid.2.2 ((lo + hi + 1) / 2) cnt i lastPos
+    exact greedy_step_witness position valid.2.2 mid cnt₀ i₀ lastPos
       idxs hsize hinc hinrange hdist hlast_idx hlast_pos (by omega) (by omega) can_place
   case gr_min_extend_prefix =>
-    rename_i position m
+    rename_i position m _ cnt₀ i₀
     intro idxs2 hlen2 hinc2 hinrange2 hdist2
-    have : i ≤ idxs2[cnt]! := gr_no_more_prefix idxs2 (by omega) hinc2 hinrange2 hdist2
-    have h_idx_range : idxs2[cnt]! < position.size := hinrange2 cnt (by omega)
-    have : cnt + 1 - 1 = cnt := by omega
+    have : i₀ ≤ idxs2[cnt₀]! := gr_no_more_prefix idxs2 (by omega) hinc2 hinrange2 hdist2
+    have h_idx_range : idxs2[cnt₀]! < position.size := hinrange2 cnt₀ (by omega)
+    have : cnt - 1 = cnt₀ := by omega
     rw [this]
-    exact pos_mono position valid.2.2 i (idxs2[cnt]!) (by omega) h_idx_range
-  case gr_no_more_prefix =>
+    exact pos_mono position valid.2.2 i₀ (idxs2[cnt₀]!) (by omega) h_idx_range
+  case gr_no_more_prefix cnt₀ i₀ =>
     intro idxs2 hlen2 hinc2 hinrange2 hdist2
-    have h_i : i ≤ idxs2[cnt]! := gr_no_more_prefix idxs2 (by omega) hinc2 hinrange2 hdist2
-    have h_inc : idxs2[cnt]! < idxs2[cnt + 1]! := hinc2 cnt (cnt + 1) (by omega) (by omega)
+    have h_i : i₀ ≤ idxs2[cnt₀]! := gr_no_more_prefix idxs2 (by omega) hinc2 hinrange2 hdist2
+    have h_inc : idxs2[cnt₀]! < idxs2[cnt₀ + 1]! := hinc2 cnt₀ (cnt₀ + 1) (by omega) (by omega)
+    show i₀ + 1 ≤ idxs2[cnt₀ + 1]!
     omega
   case greedy_remaining =>
     omega
@@ -400,10 +402,10 @@ prove_correct maxDistance by
   case gr_min_extend_prefix =>
     intro idxs2 hlen2 hinc2 hinrange2 hdist2
     exact gr_min_extend_prefix idxs2 hlen2 hinc2 hinrange2 hdist2
-  case gr_no_more_prefix =>
+  case gr_no_more_prefix i₀ =>
     intro idxs2 hlen2 hinc2 hinrange2 hdist2
-    have h_i : i ≤ idxs2[cnt]! := gr_no_more_prefix idxs2 hlen2 hinc2 hinrange2 hdist2
-    by_cases heq : idxs2[cnt]! = i
+    have h_i : i₀ ≤ idxs2[cnt]! := gr_no_more_prefix idxs2 hlen2 hinc2 hinrange2 hdist2
+    by_cases heq : idxs2[cnt]! = i₀
     · have hdist_cnt := hdist2 (cnt - 1) cnt (by omega) (by omega)
       have hmin := gr_min_extend_prefix idxs2 hlen2 hinc2 hinrange2 hdist2
       rw [heq] at hdist_cnt

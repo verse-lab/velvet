@@ -1,6 +1,6 @@
 --- a/src/lean/Lean/Elab/BuiltinDo/For.lean
 +++ b/Velvet/Core/Loop/Elaboration.lean
-@@ -1,291 +1,191 @@
+@@ -1,291 +1,209 @@
 -/-
 -Copyright (c) 2025 Lean FRO LLC. All rights reserved.
 -Released under Apache 2.0 license as described in the file LICENSE.
@@ -45,6 +45,14 @@
 +  " do " doSeq : doElem
  
 -namespace Lean.Elab.Do
++/-- What `while` expands to: the condition sits inside the body as `if cond then body else break`,
++so its nested actions `(← …)` run on every iteration instead of once before the loop. -/
++syntax (name := doWhileVelvetCore) "velvet_while% "
++  (" invariant " (atomic(ident " : "))? velvSpecTerm)*
++  (" decreasing " (atomic(ident " : "))? velvSpecTerm)?
++  (" done_with " (atomic(ident " : "))? velvSpecTerm)?
++  " do " doSeq : doElem
+ 
 +/--
 +A finite range loop with inline state invariants. Like Lean's built-in `for`,
 +the collection controls termination; the initial version supports one binder
@@ -55,7 +63,7 @@
 +  (" invariant " (atomic(ident " : "))? velvSpecTerm)*
 +  (" done_with " (atomic(ident " : "))? velvSpecTerm)?
 +  " do " doSeq : doElem
- 
++
 +open Lean Elab Command Term Meta Lean.Parser Lean.Macro Std.WP Named
 +open Lean Meta Elab
  open Lean.Parser.Term
@@ -337,14 +345,25 @@
 -  let call ← `(open scoped Std.WP Lean.Order in
 -    $(mkIdent gadget) $(← Term.exprToSyntax g.xs) $(← Term.exprToSyntax g.init)
 -      $(← Term.exprToSyntax g.body) $annotations*)
-+/-- Elaborate the gadget application `gadget args*` that replaces the loop. -/
-+private meta def LoopApp.mkCall (g : LoopApp) (gadget : Name) (args : Array Term) : DoElabM Expr := do
+-  Term.elabTermEnsuringType call (mkApp (← read).monadInfo.m g.σ)
++/-- Elaborate the gadget application `gadget args* clauses*` that replaces the loop. The clauses are
++elaborated later, like the annotations of Lean's own loops. -/
++private meta def LoopApp.mkCall (g : LoopApp) (gadget : Name) (args clauses : Array Term) :
++    DoElabM Expr := do
++  -- Elaborated now, a clause's `match` on the state would apply default instances too early.
++  let holes ← clauses.mapM fun _ => mkFreshExprMVar none
++  let args := args ++ (← holes.mapM fun h => Term.exprToSyntax h)
 +  -- Fix the assertion type up front. Left to unification, it can stay pending until an enclosing
 +  -- loop body abstracts over its binders, leaving an unreduced redex where `vcgen` expects `Prop`.
 +  let call ← match ← assertionTypes? (← read).monadInfo.m with
 +    | some info => `($(mkIdent gadget) (Pred := $(← Term.exprToSyntax info.pred)) $args*)
 +    | none => `($(mkIdent gadget) $args*)
-   Term.elabTermEnsuringType call (mkApp (← read).monadInfo.m g.σ)
++  let e ← Term.elabTermEnsuringType call (mkApp (← read).monadInfo.m g.σ)
++  (holes.zip clauses).forM fun (hole, clause) => do
++    let v ← Term.postponeElabTerm clause (← instantiateMVars (← inferType hole))
++    unless ← isDefEq hole v do
++      throwErrorAt clause "failed to elaborate the loop clause{indentExpr hole}"
++  return e
  
 -/-- The binders and body of an `invariant` clause. An ascription covering the binder list would
 -cover the loop's binders and the assertion's alike, so it is reported here. -/
@@ -444,7 +463,7 @@
    let mi := (← read).monadInfo
    let mutVars := (← read).mutVars
  
-@@ -308,51 +208,24 @@
+@@ -308,51 +226,24 @@
          | none => mkNone oldReturnCont.resultType
          | some e => mkSome oldReturnCont.resultType e
        defs := defs.push returnVar
@@ -501,13 +520,17 @@
      withLocalDecl s .default σ (kind := .implDetail) fun loopS => do
      mkLambdaFVars (xh.push loopS) <| ← do
      bindMutVarsFromTuple loopMutVarNames loopS.fvarId! do
-@@ -372,23 +245,12 @@
+@@ -372,23 +263,15 @@
          mkPureApp newDoBlockResultType done
        }
      enterLoopBody breakCont continueCont returnCont do
 -    -- Elaborate the loop body, which must have result type `PUnit`, just like the whole `for` loop.
+-    elabDoSeq body { dec with k := continueCont, kind := .duplicable }
 +    -- Elaborate the loop body, which must have result type `PUnit`, just like the whole loop.
-     elabDoSeq body { dec with k := continueCont, kind := .duplicable }
++    let body ← elabDoSeq body { dec with k := continueCont, kind := .duplicable }
++    -- A pending instance would be abstracted over the loop variables, making their `have`s `let`s.
++    Term.synthesizeSyntheticMVars (postpone := .yes)
++    instantiateMVars body
  
 -  -- A loop over `Lean.Loop` is what `repeat` and `while` expand to, and it is the only one whose
 -  -- termination the program has to state.
@@ -529,7 +552,7 @@
  
    let γ := (← read).doBlockResultType
    let rest ←
-@@ -407,3 +269,135 @@
+@@ -407,3 +290,138 @@
            dec.continueWithUnit
  
    mkBindApp σ γ forIn rest
@@ -588,7 +611,7 @@
 +    | .pureState =>
 +      let gadget := if g.returnsEarly then ``Loop.Gadget.forLoopWithInvariantReturning
 +        else ``Loop.Gadget.forLoopWithInvariant
-+      g.mkCall gadget (loopArgs.push stateInvLam)
++      g.mkCall gadget loopArgs #[stateInvLam]
 +    | .invAndDone doneTerm doneName =>
 +      let done' ← liftMacroM <| mkAssertionList #[doneTerm] #[doneName]
 +      let pref := mkIdent `__pref
@@ -597,18 +620,25 @@
 +      let doneLam ← `(fun $pref:ident => $(← g.mkStateFun done'))
 +      let gadget := if g.returnsEarly then ``Loop.Gadget.forLoopWithInvariantAndDoneReturning
 +        else ``Loop.Gadget.forLoopWithInvariantAndDone
-+      g.mkCall gadget (loopArgs ++ #[invLam, doneLam])
++      g.mkCall gadget loopArgs #[invLam, doneLam]
 +
-+@[doElem_control_info doWhileVelvet]
++macro_rules
++  | `(doElem| while $[$hcond : ]? $cond $[ invariant $[$ns : ]? $invs]* $[decreasing $[$hm : ]? $m]? $[done_with $[$h_done : ]? $d]? do $body) => do
++    let ifElem ← match hcond with
++      | some h => `(doElem| if $h:ident : $cond then $body else break)
++      | none => `(doElem| if $cond then $body else break)
++    `(doElem| velvet_while% $[ invariant $[$ns : ]? $invs]* $[decreasing $[$hm : ]? $m]? $[done_with $[$h_done : ]? $d]? do $ifElem:doElem)
++
++@[doElem_control_info doWhileVelvetCore]
 +public meta def controlInfoDoWhileVelvet : ControlInfoHandler := fun stx => do
-+  let `(doElem| while $[$_hcond : ]? $_cond $[ invariant $[$_ns : ]? $_invs]* $[decreasing $[$_hm : ]? $_m]? $[done_with $[$_h_done : ]? $_d]? do $body) := stx
++  let `(doElem| velvet_while% $[ invariant $[$_ns : ]? $_invs]* $[decreasing $[$_hm : ]? $_m]? $[done_with $[$_h_done : ]? $_d]? do $body) := stx
 +    | throwUnsupportedSyntax
 +  let bodyInfo ← InferControlInfo.ofSeq body
 +  return { reassigns := bodyInfo.reassigns, returnsEarly := bodyInfo.returnsEarly }
 +
-+@[doElem_elab doWhileVelvet]
++@[doElem_elab doWhileVelvetCore]
 +public meta def elabDoWhileVelvet : DoElab := fun stx dec => do
-+  let `(doElem| while $[$hcond : ]? $cond $[ invariant $[$ns : ]? $invs]* $[decreasing $[$hm : ]? $m]? $[done_with $[$h_done : ]? $d]? do $body) := stx
++  let `(doElem| velvet_while% $[ invariant $[$ns : ]? $invs]* $[decreasing $[$hm : ]? $m]? $[done_with $[$h_done : ]? $d]? do $body) := stx
 +    | throwUnsupportedSyntax
 +  let isPartial : Bool := match (← getOptions).get? `velvet.semantics.termination with
 +    | some (Lean.DataValue.ofString s) => s == "partial"
@@ -616,38 +646,34 @@
 +  -- A loop without Velvet clauses is Lean's own `while`, which expands to `repeat`. Partial
 +  -- correctness keeps it, since its fixed-point loop is what makes the loop verifiable.
 +  if invs.isEmpty && m.isNone && d.isNone && isPartial == false then
-+    let ifElem ← match hcond with
-+      | some h => `(doElem| if $h:ident : $cond then $body else break)
-+      | none => `(doElem| if $cond then $body else break)
-+    let expanded ← `(doElem| repeat $ifElem:doElem)
++    let expanded ← `(doElem| repeat $body:doSeq)
 +    return ← Term.withMacroExpansion stx expanded <| withRef expanded <|
 +      elabDoElem ⟨expanded⟩ dec
 +  let invs ← liftMacroM <| invs.mapM specTermToTerm
 +  let d ← liftMacroM <| d.mapM specTermToTerm
 +  let m ← liftMacroM <| m.mapM specTermToTerm
 +  let dec ← dec.ensureUnitAt stx
-+  let defaultLoopIdent := mkIdent `h_loop
-+  let loopIdent := hcond.getD defaultLoopIdent
-+  let loopBody ← `(doSeq|
-+    if $loopIdent:ident : $cond then
-+      do $body
-+    else
-+      break)
++  -- The verified loop always names the condition hypothesis, `h_loop` unless the user chose one.
++  let mut loopBody := body
++  if let #[elem] := getDoElems body then
++    if let `(doElem| if $cond:term then $b else break) := elem then
++      loopBody ← `(doSeq| if $(mkIdent `h_loop):ident : $cond then $b else break)
 +  let binders : Array (Name × (Array Expr → DoElabM Expr)) :=
 +    #[(← mkFreshUserName `__u, fun _ => pure (Lean.mkConst ``Unit))]
 +  elabLoop dec loopBody binders (fun _ => pure ()) fun g => do
 +    let invNames := clauseNames ns "invariant"
 +    let invs' ← liftMacroM <| mkAssertionList invs invNames
 +    let invLam ← g.mkStateFun invs'
-+    let mut loopArgs := #[← Term.exprToSyntax g.init, ← Term.exprToSyntax g.body, invLam]
++    let loopArgs := #[← Term.exprToSyntax g.init, ← Term.exprToSyntax g.body]
++    let mut clauses := #[invLam]
 +    -- Without `done_with`, every exit goes straight to the code after the loop. With it, every exit
 +    -- other than a `return` establishes the invariants and the `done_with` condition.
 +    if let some doneWith := d then
 +      let doneName := h_done.join.map (fun (id : Ident) => id.getId) |>.getD `h_done_with
 +      let exitedInvs ← liftMacroM <| mkAssertionList (invs.push doneWith) (invNames.push doneName)
-+      loopArgs := loopArgs.push (← `(some $(← g.mkStateFun exitedInvs)))
++      clauses := clauses.push (← `(some $(← g.mkStateFun exitedInvs)))
 +    else
-+      loopArgs := loopArgs.push (← `(none))
++      clauses := clauses.push (← `(none))
 +    let gadget := match m.isSome, g.returnsEarly with
 +      | false, false => ``Loop.Gadget.whileLoopPartial
 +      | false, true => ``Loop.Gadget.whileLoopPartialReturning
@@ -657,11 +683,11 @@
 +    | none =>
 +      if isPartial == false then
 +        throwError "`while` requires a `decreasing` clause in total correctness; add `decreasing <measure>` or use partial correctness"
-+      g.mkCall gadget loopArgs
++      g.mkCall gadget loopArgs clauses
 +    | some m =>
 +      let measureName := hm.join.map (fun (id : Ident) => id.getId) |>.getD `termination
 +      let measureNameStr := Lean.Syntax.mkStrLit measureName.toString
 +      let measureNameTerm : TSyntax `term ← `(Lean.Name.mkSimple $measureNameStr)
 +      let measureStx ← liftMacroM <| Named.sourceRefTerm m.raw
 +      let measureTerm ← `(Named.Measure.mk $measureNameTerm $measureStx $m)
-+      g.mkCall gadget (loopArgs.push (← g.mkStateFun measureTerm))
++      g.mkCall gadget loopArgs (clauses.push (← `(_root_.Ghost.mk $(← g.mkStateFun measureTerm))))

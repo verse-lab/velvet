@@ -245,7 +245,7 @@ theorem rotated_search_partition (nums : Array Int)
 prove_correct search by
   velvet_vcgen [search, precondition, postcondition] with try finish
   case found_or_absent =>
-    rename_i nums target
+    rename_i nums target _ _
     right
     have hv := found_valid _ h_some
     have hget : _ = some _ := Array.getElem?_eq_some_getElem! _ _ hv.1
@@ -255,7 +255,7 @@ prove_correct search by
     apply (List.Nodup.getElem?_inj (xs := nums.toList) hj input_shape.2.1).mp
     simpa only [Array.getElem?_toList] using htarget.trans hget.symm
   case found_or_absent =>
-    rename_i nums target
+    rename_i nums target _ _
     left
     refine ⟨rfl, ?_⟩
     intro hmem
@@ -267,7 +267,7 @@ prove_correct search by
     · omega
     · exact absurd h_none hfound
   case candidates =>
-    rename_i nums target
+    rename_i nums target _ _
     intro _ i hi_i htarget
     let mid := lo + (hi - lo) / 2
     have hc := candidates active.2 i hi_i htarget
@@ -282,35 +282,35 @@ prove_correct search by
     rw [htarget]
     exact ⟨left_sorted, target_in_left⟩
   case candidates =>
-    rename_i nums target
+    rename_i nums target _ _ lo₀
     intro _ i hi_i htarget
-    let mid := lo + (hi - lo) / 2
+    let mid := lo₀ + (hi - lo₀) / 2
     have hc := candidates active.2 i hi_i htarget
     refine ⟨?_, hc.2⟩
     have hne : nums[mid]! ≠ nums[i]! := by
       intro heq
       exact at_mid (heq.trans htarget)
     have law := rotated_search_partition nums input_shape.1 input_shape.2.2
-      lo mid hi i (by omega) (by omega) (by omega) hi_i
+      lo₀ mid hi i (by omega) (by omega) (by omega) hi_i
       (by omega) (by omega) hc.1 hc.2 hne
     have hm := law.2.1 ⟨left_sorted, by simpa [htarget] using target_in_left⟩
     omega
   case candidates =>
-    rename_i nums target
+    rename_i nums target _ _ lo₀
     intro _ i hi_i htarget
-    let mid := lo + (hi - lo) / 2
+    let mid := lo₀ + (hi - lo₀) / 2
     have hc := candidates active.2 i hi_i htarget
     refine ⟨?_, hc.2⟩
     have hne : nums[mid]! ≠ nums[i]! := by
       intro heq
       exact at_mid (heq.trans htarget)
     have law := rotated_search_partition nums input_shape.1 input_shape.2.2
-      lo mid hi i (by omega) (by omega) (by omega) hi_i
+      lo₀ mid hi i (by omega) (by omega) (by omega) hi_i
       (by omega) (by omega) hc.1 hc.2 hne
     have hm := law.2.2.1 ⟨left_sorted, by simpa [htarget] using target_in_right⟩
     omega
   case candidates =>
-    rename_i nums target
+    rename_i nums target _ _
     intro _ i hi_i htarget
     let mid := lo + (hi - lo) / 2
     have hc := candidates active.2 i hi_i htarget

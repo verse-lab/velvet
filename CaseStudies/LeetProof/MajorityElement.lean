@@ -176,15 +176,15 @@ prove_correct majorityElement by
   case accounting =>
     refine ⟨0, by omega, fun _ => by simp⟩
   case accounting =>
-    rename_i nums
-    exact step_zero_preserves_accounting nums i candidate count scanning is_zero accounting
+    rename_i nums i₀
+    exact step_zero_preserves_accounting nums i₀ candidate count scanning is_zero accounting
   case accounting =>
-    rename_i nums
-    exact step_same_preserves_accounting nums i candidate count scanning accounting is_cand
+    rename_i nums i₀ count₀
+    exact step_same_preserves_accounting nums i₀ candidate count₀ scanning accounting is_cand
   case accounting =>
-    rename_i nums
-    have hpos : count ≠ 0 := by omega
-    exact step_diff_preserves_accounting nums i candidate count scanning hpos accounting is_cand
+    rename_i nums i₀ count₀
+    have hpos : count₀ ≠ 0 := by omega
+    exact step_diff_preserves_accounting nums i₀ candidate count₀ scanning hpos accounting is_cand
   case majority =>
     rename_i nums
     exact exit_satisfies_postcondition nums candidate count i valid done accounting

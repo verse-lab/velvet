@@ -49,7 +49,6 @@ prove_correct nestedIfs by
   velvet_vcgen [nestedIfs]
   · grind
   · grind
-  · grind
 
 /- `match` on a List -/
 method headOr (xs : List Nat) returns (res : Nat)

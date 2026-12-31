@@ -285,20 +285,20 @@ theorem sort012_correct (nums : Array Nat) (colors : ColorsOnly nums) :
 prove_correct sortColors by
   velvet_vcgen [sortColors, postcondition] with try finish
   case count_continuation =>
-    rename_i nums
-    rw [getElem!_pos nums i counting] at zero
+    rename_i nums i₀ c0₀
+    rw [getElem!_pos nums i₀ counting] at zero
     rw [countGo.eq_def] at count_continuation
     simp [counting, zero] at count_continuation
     exact count_continuation
   case count_continuation =>
-    rename_i nums
-    rw [getElem!_pos nums i counting] at zero one
+    rename_i nums i₀ c1₀
+    rw [getElem!_pos nums i₀ counting] at zero one
     rw [countGo.eq_def] at count_continuation
     simp [counting, countStep, one] at count_continuation
     exact count_continuation
   case count_continuation =>
-    rename_i nums
-    rw [getElem!_pos nums i counting] at zero one
+    rename_i nums i₀ c2₀
+    rw [getElem!_pos nums i₀ counting] at zero one
     rw [countGo.eq_def] at count_continuation
     simp [counting, countStep, zero, one] at count_continuation
     exact count_continuation
@@ -308,13 +308,13 @@ prove_correct sortColors by
     simp [sort012, ← count_continuation]
   case fill_continuation =>
     rw [fillGo.eq_def] at fill_continuation
-    simpa [filling, in_zeroes] using fill_continuation
+    simpa [filling, in_zeroes, i, out] using fill_continuation
   case fill_continuation =>
     rw [fillGo.eq_def] at fill_continuation
-    simpa [filling, in_zeroes, in_ones] using fill_continuation
+    simpa [filling, in_zeroes, in_ones, i, out] using fill_continuation
   case fill_continuation =>
     rw [fillGo.eq_def] at fill_continuation
-    simpa [filling, in_zeroes, in_ones] using fill_continuation
+    simpa [filling, in_zeroes, in_ones, i, out] using fill_continuation
   case sorted =>
     rw [fillGo.eq_def] at fill_continuation
     simp [filled] at fill_continuation

@@ -530,45 +530,45 @@ prove_correct maxSumCircularSubarray by
     unfold precondition at nonempty
     omega
   · -- [2/34] total_val init
-    simp
+    simp [total]
   · -- [3/34] curMax_achievable init
     refine ⟨0, by omega, ?_⟩
-    simp
+    simp [curMax]
   · -- [4/34] curMax_maximal init
     intro start hs
     have : start = 0 := by omega
     subst this
-    simp
+    simp [curMax]
   · -- [5/34] maxSum_achievable init
     refine ⟨0, by omega, 1, by omega, by omega, ?_⟩
-    simp
+    simp [maxSum]
   · -- [6/34] maxSum_maximal init
     intro start hs len hlen hlen_le
     have : start = 0 ∧ len = 1 := by omega
     rcases this with ⟨rfl, rfl⟩
-    simp
+    simp [maxSum]
   · -- [7/34] curMin_achievable init
     refine ⟨0, by omega, ?_⟩
-    simp
+    simp [curMin]
   · -- [8/34] curMin_minimal init
     intro start hs
     have : start = 0 := by omega
     subst this
-    simp
+    simp [curMin]
   · -- [9/34] minSum_achievable init
     refine ⟨0, by omega, 1, by omega, by omega, ?_⟩
-    simp
+    simp [minSum]
   · -- [10/34] minSum_minimal init
     intro start hs len hlen hlen_le
     have : start = 0 ∧ len = 1 := by omega
     rcases this with ⟨rfl, rfl⟩
-    simp
+    simp [minSum]
   · -- [11/34] maximum (all_neg)
-    rename_i nums
+    rename_i nums _ _ _ _ _
     subst done
     exact postcondition_all_neg nums maxSum nonempty maxSum_achievable maxSum_maximal all_neg
   · -- [12/34] maximum (¬ all_neg)
-    rename_i nums
+    rename_i nums _ _ _ _ _
     have h_ge : 0 ≤ maxSum := by omega
     subst done
     exact postcondition_nonneg nums total maxSum minSum nonempty total_val maxSum_achievable maxSum_maximal minSum_achievable minSum_minimal h_ge
@@ -577,6 +577,7 @@ prove_correct maxSumCircularSubarray by
   · -- [14/34] index_bounds step
     omega
   · -- [15/34] total_val step
+    simp only [total, x, i]
     rw [total_val, prefixSum_succ]
   · -- [16/34] curMax_achievable step
     exact curMax_step_achievable _ _ _ curMax_achievable

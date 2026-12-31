@@ -215,42 +215,42 @@ prove_correct findLengthOfLCIS by
     rename_i nums
     exact postcondition_of_loop_exit nums best curr i done inv_best_range inv_best_exists inv_best_max
   case inv_curr_segment =>
-    rename_i nums
-    exact segStrictlyIncreasing_extend nums curr i inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
+    rename_i nums curr₀ i₀
+    exact segStrictlyIncreasing_extend nums curr₀ i₀ inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
   case inv_curr_max_end =>
-    rename_i nums
+    rename_i nums curr₀ i₀
     intro l len ⟨hseg, hend⟩
-    exact curr_max_end_extend nums curr i inv_curr_max_end l len hseg hend
+    exact curr_max_end_extend nums curr₀ i₀ inv_curr_max_end l len hseg hend
   case inv_best_exists =>
-    rename_i nums
-    have hext := segStrictlyIncreasing_extend nums curr i inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
-    refine ⟨i + 1 - (curr + 1), hext.1, by omega⟩
+    rename_i nums curr₀ i₀
+    have hext := segStrictlyIncreasing_extend nums curr₀ i₀ inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
+    refine ⟨i₀ + 1 - (curr₀ + 1), hext.1, by omega⟩
   case inv_best_max =>
-    rename_i nums
+    rename_i nums curr₀ i₀
     intro l len ⟨hseg, hle⟩
-    exact best_max_step_better nums best curr i better inv_curr_max_end inv_best_max l len hseg hle
+    exact best_max_step_better nums best curr₀ i₀ better inv_curr_max_end inv_best_max l len hseg hle
   case inv_curr_segment =>
-    rename_i nums
-    exact segStrictlyIncreasing_extend nums curr i inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
+    rename_i nums curr₀ i₀
+    exact segStrictlyIncreasing_extend nums curr₀ i₀ inv_curr_range.1 inv_curr_range.2 inv_curr_segment.1 scanning inc
   case inv_curr_max_end =>
-    rename_i nums
+    rename_i nums curr₀ i₀
     intro l len ⟨hseg, hend⟩
-    exact curr_max_end_extend nums curr i inv_curr_max_end l len hseg hend
+    exact curr_max_end_extend nums curr₀ i₀ inv_curr_max_end l len hseg hend
   case inv_best_max =>
-    rename_i nums
+    rename_i nums curr₀ i₀
     intro l len ⟨hseg, hle⟩
-    exact best_max_step_not_better nums best curr i better inv_curr_max_end inv_best_max l len hseg hle
+    exact best_max_step_not_better nums best curr₀ i₀ better inv_curr_max_end inv_best_max l len hseg hle
   case inv_curr_segment =>
-    rename_i nums
-    exact ⟨segStrictlyIncreasing_single nums i (by omega), by omega⟩
+    rename_i nums i₀
+    exact ⟨segStrictlyIncreasing_single nums i₀ (by omega), by omega⟩
   case inv_curr_max_end =>
-    rename_i nums
+    rename_i nums i₀
     intro l len ⟨hseg, hend⟩
-    exact curr_max_end_reset nums i inc l len hseg hend
+    exact curr_max_end_reset nums i₀ inc l len hseg hend
   case inv_best_max =>
-    rename_i nums
+    rename_i nums i₀
     intro l len ⟨hseg, hle⟩
-    exact best_max_step_reset nums best i inv_best_range.1 inc inv_best_max l len hseg hle
+    exact best_max_step_reset nums best i₀ inv_best_range.1 inc inv_best_max l len hseg hle
 
 end Proof
 

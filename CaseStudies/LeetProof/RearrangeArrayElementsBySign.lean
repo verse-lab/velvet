@@ -260,7 +260,7 @@ theorem interleaveGo_acc (pos neg : Array Int) (i n : Nat) (acc : Array Int) :
     (interleaveGo pos neg i n acc).toList =
       acc.toList ++ (interleaveGo pos neg i n #[]).toList := by
   induction h_rem : n - i using Nat.strong_induction_on generalizing i acc with
-  | h m ih =>
+  | ind m ih =>
       rw [interleaveGo.eq_def]
       by_cases hi : i < n
       · simp only [hi, ↓reduceIte]
@@ -283,7 +283,7 @@ theorem interleaveGo_zero_toList (pos neg : Array Int) (n : Nat)
         interleaveLists ((pos.toList.take n).drop i) ((neg.toList.take n).drop i) := by
     intro i hi_le
     induction h_rem : n - i using Nat.strong_induction_on generalizing i with
-    | h m ih =>
+    | ind m ih =>
         rw [interleaveGo.eq_def]
         by_cases hi : i < n
         · simp only [hi, ↓reduceIte]
@@ -328,7 +328,7 @@ theorem collectGo_toList (nums : Array Int) (hnz : allNonZero nums) (i : Nat) (p
     (collectGo nums i pos neg).1.toList = pos.toList ++ (nums.toList.drop i).filter isPosB ∧
     (collectGo nums i pos neg).2.toList = neg.toList ++ (nums.toList.drop i).filter isNegB := by
   induction h_rem : nums.size - i using Nat.strong_induction_on generalizing i pos neg with
-  | h n ih =>
+  | ind n ih =>
       rw [collectGo.eq_def]
       by_cases hi : i < nums.size
       · have hdrop : nums.toList.drop i = nums[i]! :: nums.toList.drop (i + 1) := by
@@ -543,7 +543,7 @@ theorem rearrange_correct (nums : Array Int) (hpre : precondition nums) :
 prove_correct rearrangeArray by
   velvet_vcgen [rearrangeArray, postcondition] with try finish
   case rearranged =>
-    rename_i nums
+    rename_i nums _ _ _
     rw [collectGo.eq_def (i := i)] at continuation
     simp only [collecting, ↓reduceIte] at continuation
     rw [interleaveGo.eq_def (i := j)] at continuation_1
@@ -556,15 +556,20 @@ prove_correct rearrangeArray by
     rw [h_rearrange]
     exact rearrange_correct nums valid
   case continuation =>
-    rw [collectGo.eq_def (i := i)] at continuation
+    rename_i pos₀ i₀
+    rw [collectGo.eq_def (i := i₀)] at continuation
+    simp only [x] at pos_elem
     simp only [collecting, pos_elem, ↓reduceIte] at continuation
     exact continuation
   case continuation =>
-    rw [collectGo.eq_def (i := i)] at continuation
+    rename_i neg₀ i₀
+    rw [collectGo.eq_def (i := i₀)] at continuation
+    simp only [x] at pos_elem
     simp only [collecting, pos_elem, ↓reduceIte] at continuation
     exact continuation
   case continuation =>
-    rw [interleaveGo.eq_def (i := j)] at continuation_1
+    rename_i res₀ j₀
+    rw [interleaveGo.eq_def (i := j₀)] at continuation_1
     simp only [interleaving, ↓reduceIte] at continuation_1
     exact continuation_1
 

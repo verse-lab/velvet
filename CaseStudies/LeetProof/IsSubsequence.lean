@@ -293,22 +293,24 @@ prove_correct isSubsequence by
     rename_i s t
     exact exit_postcondition s t i j bounds done continuation
   case continuation =>
-    rename_i s t
-    have hi : i < s.size := scanning.1
-    have hj : j < t.size := scanning.2
-    have hm : (s[i]! == t[j]!) = true := match_char
-    rw [isSubseqRec_step_match s t i j hi hj hm, continuation]
+    rename_i s t i₀ j₀
+    have hi : i₀ < s.size := scanning.1
+    have hj : j₀ < t.size := scanning.2
+    have hm : (s[i₀]! == t[j₀]!) = true := match_char
+    simp only [i, j]
+    rw [isSubseqRec_step_match s t i₀ j₀ hi hj hm, continuation]
   case continuation =>
-    rename_i s t
+    rename_i s t j₀
     have hi : i < s.size := scanning.1
-    have hj : j < t.size := scanning.2
-    have hm : (s[i]! == t[j]!) = false := by
-      have harray : (s[i]! == t[j]!) = false := by
-        cases h : (s[i]! == t[j]!)
+    have hj : j₀ < t.size := scanning.2
+    have hm : (s[i]! == t[j₀]!) = false := by
+      have harray : (s[i]! == t[j₀]!) = false := by
+        cases h : (s[i]! == t[j₀]!)
         · rfl
         · exact False.elim (match_char h)
       exact harray
-    rw [isSubseqRec_step_mismatch s t i j hi hj hm, continuation]
+    simp only [j]
+    rw [isSubseqRec_step_mismatch s t i j₀ hi hj hm, continuation]
 
 end Proof
 

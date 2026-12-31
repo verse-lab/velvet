@@ -137,22 +137,26 @@ prove_correct check by
   velvet_vcgen [check, postcondition] with try finish
   case sorted_and_rotated =>
     unfold postcondition rotSortedProp
+    simp only [n] at small
     simp [small]
   case drops_count =>
-    rename_i nums
-    rw [← drop_add_one]
-    · omega
+    rename_i nums drops₀ i₀
+    rw [← drop_add_one nums i₀]
+    · simp only [n] at drops_count
+      omega
     · exact drop
   case drops_count =>
-    rename_i nums
-    rw [← no_drop_add_one]
+    rename_i nums i₀
+    rw [← no_drop_add_one nums i₀]
     · omega
     · exact drop
   case sorted_and_rotated =>
     rename_i nums
+    simp only [n] at drops_count
     exact postcondition_true_of_drops_le_one nums i bounds done (by omega)
   case sorted_and_rotated =>
     rename_i nums
+    simp only [n] at drops_count
     exact postcondition_false_of_drops_gt_one nums i bounds done (by omega)
 
 end Proof

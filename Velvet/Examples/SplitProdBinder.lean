@@ -13,11 +13,11 @@ terms, which `sym.debug` checks.
 -/
 set_option sym.debug true
 
-/-- The smallest goal that reaches `splitProdBinder`: a leading binder over a product. -/
+/-- The smallest goal with a leading binder over a product, which `Prod.forall_intro` splits. -/
 example : ∀ p : Nat × Nat, Triple (pure p.1 : Id Nat) True (fun r => r = p.1) estack⟨⟩ := by
   velvet_vcgen
 
-/-- Loop state tuples reach it the same way, e.g. a `while` loop with two mutable variables. -/
+/-- Loop state tuples are split the same way, e.g. a `while` loop with two mutable variables. -/
 method sumPairs (n : Nat) returns (res : Nat)
   ensures res = n
 do

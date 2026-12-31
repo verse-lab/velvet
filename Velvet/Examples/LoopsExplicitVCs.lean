@@ -17,19 +17,15 @@ set_option maxHeartbeats 10000000
 theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_triple := by
   unfold isGreaterInlineAnnotations.spec_triple
   velvet_vcgen [isGreaterInlineAnnotations]
-  case idx_nonneg =>
-    show
-      0 ≤ 0
-    grind
   case idx_bounded =>
-    rename_i n a
+    rename_i a
     show
       0 ≤ a.size
     grind
   case ok_iff_prefix =>
     rename_i n a
     show
-      true = true ↔ ∀ (j : Nat), j < 0 → a[j]! < n
+      True ↔ ∀ (j : Nat), j < 0 → a[j]! < n
     grind
   case postcond =>
     rename_i n a
@@ -37,49 +33,49 @@ theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_tr
       ok = true ↔ ∀ (i : Nat), i < a.size → a[i]! < n
     grind
   case by_size =>
-    rename_i n a
+    rename_i a i₀
     show
-      a.size - (i + 1) < a.size - i
-    grind
-  case idx_nonneg =>
-    show
-      0 ≤ i + 1
-    grind
-  case idx_bounded =>
-    rename_i n a
-    show
-      i + 1 ≤ a.size
-    grind
-  case ok_iff_prefix =>
-    rename_i n a
-    show
-      ok = true ↔ ∀ (j : Nat), j < i + 1 → a[j]! < n
-    grind
-  case by_size =>
-    rename_i n a
-    show
-      a.size - (i + 1) < a.size - i
-    grind
-  case idx_nonneg =>
-    show
-      0 ≤ i + 1
-    grind
-  case idx_bounded =>
-    rename_i n a
-    show
-      i + 1 ≤ a.size
-    grind
-  case ok_iff_prefix =>
-    rename_i n a
-    show
-      false = true ↔ ∀ (j : Nat), j < i + 1 → a[j]! < n
+      a.size - i < a.size - i₀
     grind
   case idx_nonneg =>
     show
       0 ≤ i
     grind
   case idx_bounded =>
-    rename_i n a
+    rename_i a _
+    show
+      i ≤ a.size
+    grind
+  case ok_iff_prefix =>
+    rename_i n a _
+    show
+      ok = true ↔ ∀ (j : Nat), j < i → a[j]! < n
+    grind
+  case by_size =>
+    rename_i a i₀
+    show
+      a.size - i < a.size - i₀
+    grind
+  case idx_nonneg =>
+    show
+      0 ≤ i
+    grind
+  case idx_bounded =>
+    rename_i a _
+    show
+      i ≤ a.size
+    grind
+  case ok_iff_prefix =>
+    rename_i n a _
+    show
+      False ↔ ∀ (j : Nat), j < i → a[j]! < n
+    grind
+  case idx_nonneg =>
+    show
+      0 ≤ i
+    grind
+  case idx_bounded =>
+    rename_i a
     show
       i ≤ a.size
     grind
@@ -89,7 +85,7 @@ theorem isGreaterInlineAnnotations_explicit : isGreaterInlineAnnotations.spec_tr
       ok = true ↔ ∀ (j : Nat), j < i → a[j]! < n
     grind
   case loop_done =>
-    rename_i n a
+    rename_i a
     show
       a.size ≤ i
     grind
@@ -103,16 +99,12 @@ theorem sumDoubleRange_explicit : sumDoubleRange.spec_triple := by
     grind
   case accumulator_even =>
     show
-      (acc + 2 * i) % 2 = 0
+      acc % 2 = 0
     grind
 
 theorem boundedRangeValues_explicit : boundedRangeValues.spec_triple := by
   unfold boundedRangeValues.spec_triple
   velvet_vcgen [boundedRangeValues]
-  case last_nonnegative =>
-    show
-      0 ≤ 0
-    grind
   case result_nonnegative =>
     show
       0 ≤ last
@@ -143,14 +135,14 @@ theorem twoVar_explicit : twoVar.spec_triple := by
     grind
   case xy =>
     show
-      x + 1 = next ∧ y + 1 = next
+      x = next ∧ y = next
     rw [Std.Internal.ForIn.toList_list] at h_prefix
     have := list_range_next h_prefix
     omega
   case d =>
-    rename_i n
+    rename_i n _ _
     show
-      x + 1 = n ∧ y + 1 = n
+      x = n ∧ y = n
     rw [Std.Internal.ForIn.toList_list] at h_prefix
     have := list_range_last h_prefix
     omega
@@ -158,45 +150,37 @@ theorem twoVar_explicit : twoVar.spec_triple := by
 theorem sumList_explicit : sumList.spec_triple := by
   unfold sumList.spec_triple
   velvet_vcgen [sumList]
-  case s_nonneg =>
-    show
-      0 ≤ 0
-    grind
   case sum_nonneg =>
     show
       0 ≤ s
     grind
   case s_nonneg =>
     show
-      0 ≤ s + x
+      0 ≤ s
     grind
 
 theorem memberElementBound_explicit : memberElementBound.spec_triple := by
   unfold memberElementBound.spec_triple
   velvet_vcgen [memberElementBound]
-  case nonneg =>
-    show
-      0 ≤ 0
-    grind
   case sum_nonneg =>
     show
       0 ≤ s
     grind
   case h_in =>
-    rename_i xs bound
+    rename_i xs _
     show
       x ∈ xs
     grind
   case nonneg =>
     show
-      0 ≤ s + x
+      0 ≤ s
     grind
 
 theorem isGreaterWithInvariants'_explicit : isGreaterWithInvariants'.spec_triple := by
   unfold isGreaterWithInvariants'.spec_triple
   velvet_vcgen [isGreaterWithInvariants']
   case size_gt_0 =>
-    rename_i n a
+    rename_i a
     show
       0 < a.size
     grind
@@ -205,9 +189,9 @@ theorem isGreaterWithInvariants'_explicit : isGreaterWithInvariants'.spec_triple
       False
     grind
   case ensures1 =>
-    rename_i n a a_1
+    rename_i n a₀ a₁
     show
-      a_1 = true ↔ ∀ (i : Nat), i < a.size → a[i]! < n
+      a₁ = true ↔ ∀ (i : Nat), i < a₀.size → a₀[i]! < n
     grind
 
 theorem partialCount_explicit : partialCount.spec_triple := by
@@ -219,14 +203,14 @@ theorem partialCount_explicit : partialCount.spec_triple := by
       0 ≤ n
     grind
   case remaining =>
-    rename_i n
+    rename_i n i₀
     show
-      n - (i + 1) < n - i
+      n - i < n - i₀
     grind
   case i_le =>
-    rename_i n
+    rename_i n _
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case ensures1 =>
     rename_i n
@@ -243,9 +227,9 @@ theorem partialCountNoMeasure_explicit : partialCountNoMeasure.spec_triple := by
       0 ≤ n
     grind
   case i_le =>
-    rename_i n
+    rename_i n _
     show
-      i + 1 ≤ n
+      i ≤ n
     grind
   case ensures1 =>
     rename_i n
@@ -258,10 +242,6 @@ theorem partialTick_explicit : partialTick.spec_triple := by
   velvet_vcgen [partialTick]
   case i_nonneg =>
     show
-      0 ≤ 0
-    grind
-  case i_nonneg =>
-    show
-      0 ≤ i + 1
+      0 ≤ i
     grind
 

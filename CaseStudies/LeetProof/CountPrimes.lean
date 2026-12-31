@@ -281,25 +281,29 @@ prove_correct countPrimes by
   }
   all_goals try exact outer_done_sieve_correct isPrime _ p cp_outer_zero_one.1 cp_outer_zero_one.2 cp_outer_sound cp_outer_marked (by omega)
   all_goals try {
-    have hk_bound : k < isPrime.size := by omega
-    exact inner_step_marked_p isPrime p k hk_bound cp_inner_k_dvd cp_inner_marked_p
+    rename_i isPrime₀ k₀
+    have hk_bound : k₀ < isPrime₀.size := by omega
+    exact inner_step_marked_p isPrime₀ p k₀ hk_bound cp_inner_k_dvd cp_inner_marked_p
   }
   all_goals try {
     have : p ≤ p * p := Nat.le_mul_self p
     omega
   }
-  all_goals try exact outer_step_marked_of_not_prime isPrime _ p outer cp_outer_sound cp_outer_marked (Bool.eq_false_of_not_eq_true is_p_prime)
+  all_goals try exact outer_step_marked_of_not_prime isPrime _ _ outer cp_outer_sound cp_outer_marked (Bool.eq_false_of_not_eq_true is_p_prime)
   all_goals try {
-    have hiprime : Nat.Prime i := (cp_count_sieve_correct i counting).1 is_i_prime
+    rename_i count₀ i₀
+    have hiprime : Nat.Prime i₀ := (cp_count_sieve_correct i₀ counting).1 is_i_prime
+    show count₀ + 1 = _
     rw [cp_count_count_eq]
-    exact count_step_prime i hiprime
+    exact count_step_prime i₀ hiprime
   }
   all_goals try {
-    have hinot : ¬ Nat.Prime i := fun hp => by
-      have ht := (cp_count_sieve_correct i counting).2 hp
+    rename_i i₀
+    have hinot : ¬ Nat.Prime i₀ := fun hp => by
+      have ht := (cp_count_sieve_correct i₀ counting).2 hp
       exact is_i_prime ht
     rw [cp_count_count_eq]
-    exact count_step_not_prime i hinot
+    exact count_step_not_prime i₀ hinot
   }
   all_goals try {
     unfold postcondition
@@ -307,14 +311,15 @@ prove_correct countPrimes by
     exact ⟨cp_count_count_eq, cp_count_count_le⟩
   }
   all_goals try simp [primeSetBelow]
-  all_goals try exact cp_inner_k_dvd
-  case cp_inner_sound =>
+  all_goals try exact Nat.dvd_mul_right p p
+  all_goals try exact Nat.dvd_add_self_right.mpr cp_inner_k_dvd
+  case cp_inner_sound isPrime₀ k₀ =>
     intro m hm hfalse
-    change (isPrime.set! k false)[m]! = false at hfalse
-    by_cases hmk : m = k
+    change (isPrime₀.set! k₀ false)[m]! = false at hfalse
+    by_cases hmk : m = k₀
     · subst m
       intro hkPrime
-      have hp_lt_k : p < k := by
+      have hp_lt_k : p < k₀ := by
         have hp1 : 1 < p := by omega
         have hp_lt_pp : p < p * p := by
           have h := Nat.mul_lt_mul_of_pos_left hp1 (by omega : 0 < p)
@@ -323,9 +328,25 @@ prove_correct countPrimes by
       rcases hkPrime.eq_one_or_self_of_dvd p cp_inner_k_dvd with h | h
       · omega
       · omega
-    · have hne : k ≠ m := Ne.symm hmk
-      rw [Array.getElem!_set!_ne isPrime k m false hne] at hfalse
+    · have hne : k₀ ≠ m := Ne.symm hmk
+      rw [Array.getElem!_set!_ne isPrime₀ k₀ m false hne] at hfalse
       exact cp_inner_sound m hm hfalse
+  case outer_remaining p₀ _ =>
+    have : p₀ ≤ p₀ * p₀ := Nat.le_mul_self p₀
+    simp only [p]
+    omega
+  case cp_outer_p_bounds p₀ _ =>
+    have : p₀ ≤ p₀ * p₀ := Nat.le_mul_self p₀
+    simp only [p]
+    omega
+  case outer_remaining p₀ =>
+    have : p₀ ≤ p₀ * p₀ := Nat.le_mul_self p₀
+    simp only [p]
+    omega
+  case cp_outer_p_bounds p₀ =>
+    have : p₀ ≤ p₀ * p₀ := Nat.le_mul_self p₀
+    simp only [p]
+    omega
 
 end Proof
 

@@ -172,26 +172,26 @@ theorem findMismatch_correct (nums : Array Nat) (hpre : precondition nums) :
 prove_correct findErrorNums by
   velvet_vcgen [findErrorNums, postcondition] with try finish
   case scan_continuation =>
-    rename_i nums
+    rename_i nums x₀
     rw [scanGo.eq_def] at scan_continuation
-    simp [scanning, is_dup] at scan_continuation
+    simp [scanning, is_dup, n, c] at scan_continuation
     exact scan_continuation
   case scan_continuation =>
-    rename_i nums
+    rename_i nums x₀
     rw [scanGo.eq_def] at scan_continuation
-    simp [scanning, is_miss] at scan_continuation
+    simp [scanning, is_miss, n, c] at scan_continuation
     exact scan_continuation
   case scan_continuation =>
-    rename_i nums
+    rename_i nums x₀
     rw [scanGo.eq_def] at scan_continuation
-    simp [scanning, is_dup, is_miss] at scan_continuation
+    simp [scanning, is_dup, is_miss, n, c] at scan_continuation
     exact scan_continuation
   case mismatch =>
     rename_i nums
     rw [done] at scan_continuation
     rw [scanGo.eq_def] at scan_continuation
     have hnot : ¬ (nums.size + 1 ≤ nums.size) := by omega
-    simp [hnot] at scan_continuation
+    simp [hnot, n] at scan_continuation
     have hres : findMismatch nums = #[dup, miss] := by
       unfold findMismatch
       simp [← scan_continuation]

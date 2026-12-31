@@ -6,17 +6,14 @@ Authors: Sebastian Graf
 module
 
 prelude
-public import Init.Data.Sum.Basic
 public import Lean.Elab.Tactic.VCGen.Context
 public import Lean.Elab.Tactic.VCGen.Util
-public import Lean.Elab.Tactic.VCGen.WPApp
 public import Lean.Meta.Sym.AlphaShareBuilder
+public import Lean.Meta.Sym.InstantiateMVarsS
 public import Lean.Meta.Sym.Intro
 public import Lean.Meta.Transform
 public import Lean.Meta.Sym.AbstractS
 public import Lean.Meta.Sym.InstantiateS
-public import Lean.Meta.Sym.Simp.ControlFlow
-public import Lean.Meta.Sym.Simp.Rewrite
 public import Velvet.Core.Named
 
 open Lean Meta Sym Sym.Internal
@@ -26,26 +23,9 @@ namespace VCGen
 
 /-!
 Velvet overrides of the upstream VCGen utilities: binder introduction and VC cleanup keep
-Velvet's named clauses, and generated control flow is simplified. Everything else, including
-`isProgramName` and `numBindersToIntro`, is imported from the toolchain.
+Velvet's named clauses. Everything else, including `isProgramName` and `numBindersToIntro`, is
+imported from the toolchain.
 -/
-
-/-- Narrow methods for simplifying generated control flow and applied pure embeddings. -/
-public def mkGeneratedControlSimpMethods : MetaM Sym.Simp.Methods := do
-  let mut thms : Sym.Simp.Theorems := {}
-  for declName in #[``Sum.isRight_inl, ``Sum.isRight_inr,
-      ``Lean.Order.CompleteLattice.ofProp_apply] do
-    thms := thms.insert (← Sym.Simp.mkTheoremFromDecl declName)
-  return {
-    pre := fun e => do
-      -- Programs, and the binder-name hints that `vcgen` consumes, are left to `vcgen`. Reducing
-      -- inside them would, for example, turn a loop invariant's `match` on the loop state into
-      -- projections, losing the state's names.
-      if (isWPApp? e).isSome || e.isAppOfArity ``binderNameHint 6 then return .rfl (done := true)
-      let some e' ← reduceHead? e | return ← Sym.Simp.simpControl e
-      return .step e' (← mkAppM ``Eq.refl #[e']) (done := false)
-    post := thms.rewrite
-  }
 
 /-- Prepare the first `n` binders before `Sym.intros` introduces them into the goal.
 
@@ -132,6 +112,7 @@ public def introsHygienicN (goal : MVarId) (n : Nat) : VCGenM MVarId :=
 
 /-- `introsHygienicN` for every non-`Prod` binder the goal leads with. -/
 public def introsHygienic (goal : MVarId) : VCGenM MVarId := do
+  let goal ← instantiateBinderDomains goal
   introsHygienicN goal (numBindersToIntro (← goal.getType))
 
 /--
@@ -145,7 +126,7 @@ This procedure may assign metavariables in `e₁`/`e₂`, for example for `e = ?
 public partial def cleanupVC (goal : MVarId) : VCGenM (Option MVarId) :=
     goal.withContext do
   let ctx ← read
-  let ty ← instantiateMVars (← goal.getType)
+  let ty ← instantiateMVarsIfMVarAppS (← goal.getType)
   let (goal, ty) ← match ← reduceHead? ty with
     | some ty' => pure (← goal.replaceTargetDefEqFast ty', ty')
     | none => pure (goal, ty)

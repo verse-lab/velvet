@@ -138,7 +138,7 @@ lemma checkRec_sound (name typed : Array Char) (_h0 : name.size ≠ 0) :
       unfold checkRec at h_check
       split_ifs at h_check; simp_all +decide
       · split_ifs at h_check
-        · obtain ⟨breaks, hbreaks⟩ := ih (typed.size - (ti + 1)) (by omega) (ni + 1) (ti + 1) (by omega) (by omega) h_check rfl
+        · obtain ⟨breaks, hbreaks⟩ := ih (ni + 1) (ti + 1) (by omega) (by omega) (by omega) h_check
           use #[ti] ++ breaks
           refine' ⟨_, _, _, _, _⟩
           · grind
@@ -165,8 +165,15 @@ lemma checkRec_sound (name typed : Array Char) (_h0 : name.size ≠ 0) :
               · cases breaks; aesop
               · ac_rfl
           · cases breaks; aesop
-        · obtain ⟨breaks, hbreaks⟩ := ih (typed.size - (ti + 1)) (by omega) ni (ti + 1) hni (by linarith) h_check.right (by rfl)
-          grind
+        · obtain ⟨breaks, hb1, hb2, hb3, hb4, -, hb6⟩ :=
+            ih ni (ti + 1) (by omega) hni (by omega) h_check.right
+          obtain ⟨⟨hni0, hprev⟩, -⟩ := h_check
+          refine ⟨breaks, hb1, hb2, hb3, hb4, fun h0 => by omega, fun _ => ?_⟩
+          obtain ⟨hle, hall⟩ := hb6 hni0
+          refine ⟨by omega, fun j hj1 hj2 => ?_⟩
+          by_cases hj : j = ti
+          · subst hj; simpa [getElem!_pos typed j (by omega)] using hprev
+          · exact hall j (by omega) hj2
       · grind
       · use #[typed.size]
         grind
@@ -280,59 +287,60 @@ prove_correct isLongPressedName by
       simp only [hok', Bool.false_eq_true, ↓reduceIte] at continuation
       simp only [hok', Bool.false_and, continuation.symm]
   case continuation =>
-    rename_i name typed
+    rename_i name typed ni₀ ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have heq : (typed[ti]! = name[ni]!) ↔ True := by
-      simp [show typed[ti]! = name[ni]! by simpa using if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have heq : (typed[ti₀]! = name[ni₀]!) ↔ True := by
+      simp [show typed[ti₀]! = name[ni₀]! by simpa using if_cond_2]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, heq, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[ni]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[ni]! from fun h => by simp [h] at if_cond_2]
-    have hlong : (0 < ni ∧ typed[ti]! = name[ni - 1]!) ↔ True := by
-      have : 0 < ni ∧ typed[ti]! = name[ni - 1]! := by simpa using if_cond_3
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[ni]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[ni]! from fun h => by simp [t, h] at if_cond_2]
+    have hlong : (0 < ni ∧ typed[ti₀]! = name[ni - 1]!) ↔ True := by
+      have : 0 < ni ∧ typed[ti₀]! = name[ni - 1]! := by simpa using if_cond_3
       simp [this]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, hlong, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[ni]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[ni]! from fun h => by simp [h] at if_cond_2]
-    have hnot_long : (0 < ni ∧ typed[ti]! = name[ni - 1]!) ↔ False := by
-      simp [show ¬(0 < ni ∧ typed[ti]! = name[ni - 1]!) from fun h => by simp [h.1, h.2] at if_cond_3]
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[ni]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[ni]! from fun h => by simp [t, h] at if_cond_2]
+    have hnot_long : (0 < ni ∧ typed[ti₀]! = name[ni - 1]!) ↔ False := by
+      simp [show ¬(0 < ni ∧ typed[ti₀]! = name[ni - 1]!) from fun h => by simp [t, h.1, h.2] at if_cond_3]
     simp only [hok, ↓reduceIte] at continuation
-    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, hnot_long, ↓reduceIte]
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have heq : (typed[ti]! = name[name.size - 1]!) ↔ True := by
-      simp [show typed[ti]! = name[name.size - 1]! by simpa using if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have heq : (typed[ti₀]! = name[name.size - 1]!) ↔ True := by
+      simp [show typed[ti₀]! = name[name.size - 1]! by simpa using if_cond_2]
     simp only [hok, ↓reduceIte] at continuation ⊢
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, heq, ↓reduceIte]
+    rfl
   case continuation =>
-    rename_i name typed
+    rename_i name typed ti₀
     have hok : ok = true := scanning.2
-    have hti : ti < typed.size := scanning.1
-    have hne : (typed[ti]! = name[name.size - 1]!) ↔ False := by
-      simp [show typed[ti]! ≠ name[name.size - 1]! from fun h => by simp [h] at if_cond_2]
+    have hti : ti₀ < typed.size := scanning.1
+    have hne : (typed[ti₀]! = name[name.size - 1]!) ↔ False := by
+      simp [show typed[ti₀]! ≠ name[name.size - 1]! from fun h => by simp [t, h] at if_cond_2]
     simp only [hok, ↓reduceIte] at continuation
-    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [← continuation]
     conv_rhs => rw [checkRec.eq_def]
     simp only [hti, ↓reduceDIte, if_cond_1, hne, ↓reduceIte]

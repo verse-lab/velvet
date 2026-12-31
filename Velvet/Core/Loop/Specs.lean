@@ -104,7 +104,7 @@ public theorem forInLoop_partial
   have h2 : wp (f () b) (fun r => match r with
       | .yield b' => inv (.inl b')
       | .done b' => inv (.inr b')) einv ⊑ wp (f () b) (fun r => wp (k r) post einv) einv := by
-    apply WP.wp_consequence (f () b) _ _ einv hk
+    exact WP.wp_monotone_post hk
   have h3 : wp (f () b) (fun r => wp (k r) post einv) einv ⊑ wp (f () b >>= k) post einv := by
     exact WPMonad.bind_le_wp_bind (f () b) k post einv
   exact PartialOrder.rel_trans h1 (PartialOrder.rel_trans h2 h3)
@@ -155,7 +155,7 @@ public theorem forInLoop_total
       change inv (.yield b') ⊓ ⌜measure b' < measure b⌝ ⊑
         wp (Loop.forIn.loop f b') (fun b => inv (.done b)) einv
       rw [meet_comm]
-      apply ofProp_meet_le_left
+      apply CompleteLattice.ofProp_meet_le
       intro hlt
       exact (ih b' hlt).le_wp
 
@@ -198,7 +198,7 @@ public theorem triple_post_le {m : Type u → Type v} {Pred : Type u₁} {EPred 
     [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     {α : Type u} {x : m α} {P : Pred} {Q Q' : α → Pred} {epost : EPred}
     (h : Triple x P Q epost) (hQ : ∀ a, Q a ⊑ Q' a) : Triple x P Q' epost :=
-  ⟨PartialOrder.rel_trans h.le_wp (WP.wp_consequence x Q Q' epost hQ)⟩
+  ⟨PartialOrder.rel_trans h.le_wp (WP.wp_monotone_post hQ)⟩
 
 /-- A loop that ends in `onExit Q done` ends in `Q`, once `done` leads to `Q`. -/
 public theorem triple_onExit {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
@@ -306,7 +306,7 @@ public theorem whileLoopTotal_core
         einv := by
     intro b mb
     apply Triple.intro
-    apply ofProp_meet_le_left
+    apply CompleteLattice.ofProp_meet_le
     intro h
     subst mb
     have natRel (a b : Nat) : WellFoundedRelation.rel a b = (a < b) := rfl

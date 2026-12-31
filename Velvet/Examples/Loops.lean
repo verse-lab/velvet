@@ -32,11 +32,11 @@ set_option velvet_vcgen.showVCReport true in
 prove_correct isGreaterWithInvariants by
   velvet_vcgen [isGreaterWithInvariants] with try finish
   case inv_ok =>
-    rename_i n a
+    rename_i n a i₀
     constructor <;> intro h
     · cases h
-    · have this := h i (by omega)
-      have hget : a[i]! = a[i] := getElem!_pos a i (by omega)
+    · have this := h i₀ (by simp [i])
+      have hget : a[i₀]! = a[i₀] := getElem!_pos a i₀ (by omega)
       rw [hget] at this
       exact False.elim (by grind)
 
