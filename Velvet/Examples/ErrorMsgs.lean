@@ -129,7 +129,7 @@ Hint: Type class instance resolution failures can be inspected with the `set_opt
 set_option velvet.semantics.termination "partial" in
 method badWhileNoCCPO (n : Nat) returns (res : Nat) in NoCCPOMonad
   requires True
-  signals True
+  signals (_ : Unit) => True
   ensures res = 0
 do
   let mut i := 0
@@ -151,7 +151,7 @@ public instance : MonoBind NoWPPartialMonad where
 set_option velvet.semantics.termination "partial" in
 method badWhileNoWPPartial (n : Nat) returns (res : Nat) in NoWPPartialMonad
   requires True
-  signals True
+  signals (_ : Unit) => True
   ensures res = 0
 do
   let mut i := 0
@@ -186,8 +186,8 @@ method badSignalsTwoBinders returns (res : Nat)
 do
   return 0
 
-/- A bare signal describes the final Option channel of an inferred stack. -/
-/-- error: a binderless `signals` clause describes Option failure and must be last -/
+/- A bare signal describes the final divergence channel of an inferred stack. -/
+/-- error: a binderless `signals` clause describes divergence and must be last -/
 #guard_msgs in
 method badSignalOrder returns (res : Nat)
   signals True
@@ -287,10 +287,18 @@ method badSignalsMissing (x : Nat) returns (res : Nat) in ExceptT String (StateT
 do
   return x
 
-/- `signals False` for `Option` failure is coerced to `Unit → Prop`, so it is not reported. -/
+/- `Option` failure has type `Unit → Prop`, so `signals False` without a `Unit` binder is rejected. -/
+/-- error: `signals1` must take 1 argument (Unit), but takes none -/
+#guard_msgs in
+method badSignalsOptionNoBinder (x : Nat) returns (res : Nat) in Option
+  signals False
+  ensures res = x
+do
+  return x
+
 #guard_msgs in
 method okSignalsOption (x : Nat) returns (res : Nat) in Option
-  signals False
+  signals (_ : Unit) => False
   ensures res = x
 do
   return x
@@ -342,16 +350,16 @@ error: `finish` has failed
 prove_correct badEqClauseProof by
   velvet_vcgen [badEqClauseProof] with finish
 
-/- Partial correctness loop in `Option` with `signals False` fails intrinsic verification.
+/- Partial correctness loop in `Option` with `signals (_ : Unit) => False` fails intrinsic verification.
    The while loop without a decreasing measure allows divergence (`divergence_post Option` is `True`),
-   which contradicts the contract's promise that failure/divergence never happens (`signals False`). -/
+   which contradicts the contract's promise that failure/divergence never happens (`signals (_ : Unit) => False`). -/
 /-- error: `finish` has failed, use `+verbose` to obtain diagnostic information -/
 #guard_msgs in
 set_option velvet.semantics.termination "partial" in
 set_option velvet.verifyOnDefinition true in
 method badSignalsPartialOption (n : Nat) returns (res : Nat) in Option
   requires True
-  signals False
+  signals (_ : Unit) => False
   ensures res = n
 do
   let mut i := 0

@@ -31,7 +31,7 @@ do
 prove_correct tickWithGhost by
   velvet_vcgen [tickWithGhost] with finish
 
-/-- info: some 10 -/
+/-- info: DivM.ret 10 -/
 #guard_msgs in
 #eval tickWithGhost
 
@@ -53,7 +53,7 @@ do
 prove_correct findWithGhost by
   velvet_vcgen [findWithGhost] with finish
 
-/-- info: some 3 -/
+/-- info: DivM.ret 3 -/
 #guard_msgs in
 #eval findWithGhost 5
 

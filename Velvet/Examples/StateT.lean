@@ -7,13 +7,13 @@ open Std.WP
 
 namespace Velvet.Examples.StateT
 
-public abbrev CounterOption := StateT Nat Option
-public abbrev CounterExceptOption := StateT Nat (ExceptT String Option)
+public abbrev CounterDiv := StateT Nat DivM
+public abbrev CounterExceptDiv := StateT Nat (ExceptT String DivM)
 
 #check instMonadLiftT
 
-/- A `StateT Nat Option` loop exercising invariant, decreasing, and done gadgets. -/
-method countState (n : Nat) returns (res: Nat) in CounterOption
+/- A `StateT Nat DivM` loop exercising invariant, decreasing, and done gadgets. -/
+method countState (n : Nat) returns (res: Nat) in CounterDiv
     requires (s : Nat) => True
     signals False
     ensures (s : Nat) => res = n ∧ s = n
@@ -48,8 +48,8 @@ prove_correct incrementBy by
 
 #check @incrementBy.spec
 
-/-- A `StateT Nat Option` program with assertions before and after mutation. -/
-@[expose] public def boundedIncrement (limit : Nat) : CounterOption Nat := do
+/-- A `StateT Nat DivM` program with assertions before and after mutation. -/
+@[expose] public def boundedIncrement (limit : Nat) : CounterDiv Nat := do
   let current ← get
   assert within_limit : (fun _ : Nat => current < limit)
   set (current + 1)
@@ -60,11 +60,11 @@ public theorem boundedIncrement_correct (limit : Nat) :
     Triple (boundedIncrement limit)
       (fun s => s < limit)
       (fun current s => current < limit ∧ s = current + 1)
-      (fun _ => False) := by
+      False := by
   velvet_vcgen [boundedIncrement] with finish
 
-/-- A finite-range loop over `StateT Nat Option`. -/
-@[expose] public def countRange (n : Nat) : CounterOption Nat := do
+/-- A finite-range loop over `StateT Nat DivM`. -/
+@[expose] public def countRange (n : Nat) : CounterDiv Nat := do
   set 0
   let mut count := 0
   for i in List.range n
@@ -79,11 +79,11 @@ public theorem countRange_correct (n : Nat) :
     Triple (countRange n)
       (fun _ => True)
       (fun r s => r = n ∧ s = n)
-      (fun _ => False) := by
+      False := by
   velvet_vcgen [countRange] with finish
 
-/- A larger `StateT Nat (ExceptT String Option)` stack. -/
-method checkedAdd (delta : Nat) returns (res: Nat) in CounterExceptOption
+/- A larger `StateT Nat (ExceptT String DivM)` stack. -/
+method checkedAdd (delta : Nat) returns (res: Nat) in CounterExceptDiv
     requires (s : Nat) => True
     signals err_msg : (error : String) => error = "delta must be positive"
     signals False
@@ -102,7 +102,7 @@ prove_correct checkedAdd by
   
 
 /- A stateful loop that either reaches `target` or throws at `blocked`. -/
-method countUnlessBlocked (target: Nat) (blocked: Nat) returns (res: Nat) in CounterExceptOption
+method countUnlessBlocked (target: Nat) (blocked: Nat) returns (res: Nat) in CounterExceptDiv
   requires (s : Nat) => True
   signals (e : String) => e = "blocked"
   signals False
@@ -220,9 +220,9 @@ prove_correct idNoBinders by
 
 #print idNoBinders.spec_triple
 
-/- Total correctness over `StateT Nat Option` is expressed with a bare `signals False`;
+/- Total correctness over `StateT Nat DivM` is expressed with a bare `signals False`;
 the state still needs binders in `requires`/`ensures`. -/
-method stateOptionTotal returns (res : Nat) in CounterOption
+method stateDivTotal returns (res : Nat) in CounterDiv
   requires (s : Nat) => True
   signals False
   ensures (s : Nat) => res = 0
@@ -230,13 +230,13 @@ do
   set 0
   return 0
 
-#check stateOptionTotal
-prove_correct stateOptionTotal by
-  velvet_vcgen [stateOptionTotal] with finish
+#check stateDivTotal
+prove_correct stateDivTotal by
+  velvet_vcgen [stateDivTotal] with finish
 
-/- Partial correctness loop over `StateT Nat Option` without termination measure. -/
+/- Partial correctness loop over `StateT Nat DivM` without termination measure. -/
 set_option velvet.semantics.termination "partial" in
-method countStatePartial (n : Nat) returns (res : Nat) in CounterOption
+method countStatePartial (n : Nat) returns (res : Nat) in CounterDiv
     requires (s : Nat) => True
     signals True
     ensures (s : Nat) => res = n ∧ s = n

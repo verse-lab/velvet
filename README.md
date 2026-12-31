@@ -13,7 +13,8 @@ unified environment.
 ## Features
 
 - **Shallow embedding in monads.** Programs are shallowly embedded in a monad. `Id`,
-  `Option`, `StateT`, `ExceptT` and stacks thereof are supported.
+  `DivM` (the default, whose only effect is divergence), `Option`, `StateT`, `ExceptT` and
+  stacks thereof are supported.
 - **Ghost state.** Variables that exist only for the sake of the specification, and are
   erased from the compiled program.
 - **Nondeterminism.** Reason about programs with nondeterministic choice using angelic

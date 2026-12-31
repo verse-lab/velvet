@@ -32,6 +32,14 @@ public instance : CCPOBotLawful Option where
     change FlatOrder.rel (b := none) x none at h
     cases h <;> rfl
 
+public instance : CCPOBotLawful DivM where
+  bot_eq := by
+    intro α
+    have h : (Lean.Order.bot : DivM α) ⊑ DivM.div := bot_le (DivM.div : DivM α)
+    generalize hx : (Lean.Order.bot : DivM α) = x at h ⊢
+    change FlatOrder.rel (b := DivM.div) x DivM.div at h
+    cases h <;> rfl
+
 public instance [∀ α, CCPO (m α)] [CCPOBot m] [CCPOBotLawful m] :
     CCPOBotLawful (ReaderT ρ m) where
   bot_eq := by

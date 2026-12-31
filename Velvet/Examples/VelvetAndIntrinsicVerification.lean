@@ -18,7 +18,7 @@ public def safeInc (n : Nat) : Option Nat
 
 method velvetCallsIntrinsic (n : Nat) returns (res : Nat) in StateT Nat Option
   requires (s : Nat) => n ≠ 0
-  signals False
+  signals (_ : Unit) => False
   ensures (s : Nat) => res = n + 1 ∧ s = res
 do
   let x ← safeInc n

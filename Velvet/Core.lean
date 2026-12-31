@@ -7,6 +7,7 @@ public import Velvet.Core.AssertionTypes
 public import Velvet.Core.Specs
 public import Velvet.Core.Loop
 public import Velvet.Core.Partial
+public import Velvet.Core.DivM
 public import Velvet.Core.VCGen
 public import Velvet.Core.NonDet
 public import Velvet.Core.DecidableWP
