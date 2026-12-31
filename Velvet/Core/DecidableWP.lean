@@ -1,6 +1,7 @@
 module
 
 public import Std.WP
+public import Velvet.Core.DivM
 
 @[expose] public section
 
@@ -59,6 +60,13 @@ instance : DecidableWP Option Prop (Unit → Prop) where
     exact match x with
     | some a => postDec a
     | none => epostDec ()
+
+instance : DecidableWP DivM Prop Prop where
+  decideWP x post epost postDec epostDec := by
+    rw [DivM.wp_apply_eq]
+    exact match x with
+    | .ret a => postDec a
+    | .div => epostDec
 
 instance : DecidableWP (Except ε) Prop (ε → Prop) where
   decideWP x post epost postDec epostDec := by

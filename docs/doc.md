@@ -17,7 +17,7 @@ You can combine automatic verification with interactive Lean proofs:
 
 ## 2. Quick Start
 
-The repository uses Lean **v4.35.0**, selected by `lean-toolchain`.
+The repository uses Lean **v4.37.1**, selected by `lean-toolchain`.
 
 `import Velvet` is enough for ordinary `method` declarations and `prove_correct`
 proofs.
@@ -78,7 +78,7 @@ do
 
 > **Syntax Notation**: `?` denotes an optional element (0 or 1), and `*` denotes repetition (0 or more).
 
-- **Default Monad (`Option`)**: When `in <Monad>` is omitted and no `signals` clause is provided, methods default to `Option`.
+- **Default Monad (`DivM`)**: When `in <Monad>` is omitted and no `signals` clause is provided, methods default to `DivM`, a monad whose only effect is divergence (`.div`) besides returning a value (`.ret a`).
 - **Stateful Methods (`StateT`)**: Initial and final state binders are specified using `(s : σ) => ...`.
 - **Exceptions (`ExceptT`)**: Error conditions are specified using `signals (e : ε) => ...`.
 
@@ -226,25 +226,25 @@ quantifiers. If it cannot derive a check, supply one using
 `prove_signals_decidable_for` with `by …` **before** `#derive_tester_for`.
 See [`Testing.lean`](Velvet/Examples/Testing.lean), particularly `withdraw`, for an example.
 
-Testers support `Id`, `Option`, `Except`, `EStateM`, and combinations using `StateT`,
+Testers support `Id`, `DivM`, `Option`, `Except`, `EStateM`, and combinations using `StateT`,
 `ReaderT`, `ExceptT`, and `OptionT`. Other monads may need custom testing support.
 
 ### Automatic `ExceptT` Inference
 
 When `in <Monad>` is explicit, supply the exception clauses for that monad.
 For example, `in Option` needs a bare `signals` clause, while
-`in StateM Nat` has no exception channel. The automatic Option defaults below apply
+`in StateM Nat` has no exception channel. The automatic `DivM` defaults below apply
 when `in <Monad>` is omitted.
 
-Option failure has no exception value: write `signals False` to forbid it or
+Divergence has no exception value: write `signals False` to forbid it or
 `signals True` to allow it. With no explicit `in <Monad>`, a bare signal keeps the
-base monad as `Option`. Typed exception binders infer `ExceptT` layers around it;
-an optional final bare signal specifies the base Option failure condition.
+base monad as `DivM`. Typed exception binders infer `ExceptT` layers around it;
+an optional final bare signal specifies the base divergence condition.
 If omitted, that condition defaults to `False` for total correctness and `True`
 for partial correctness:
 
 
-- A single signal `signals boom : (e : String) => ...` infers `ExceptT String Option α`:
+- A single signal `signals boom : (e : String) => ...` infers `ExceptT String DivM α`:
   ```lean
   method maybeFail (b : Bool) returns (res : Nat)
     requires True
@@ -254,19 +254,17 @@ for partial correctness:
     if b then throw "boom"
     return 0
   
-  #check maybeFail  -- maybeFail (b : Bool) : ExceptT String Option Nat
+  #check maybeFail  -- maybeFail (b : Bool) : ExceptT String DivM Nat
   ```
-- Multiple signals stack nested `ExceptT` layers (e.g. `signals str : (e : String) => ...` and `signals nat : (e : Nat) => ...` infer `ExceptT String (ExceptT Nat Option) α`).
+- Multiple signals stack nested `ExceptT` layers (e.g. `signals str : (e : String) => ...` and `signals nat : (e : Nat) => ...` infer `ExceptT String (ExceptT Nat DivM) α`).
 
-Lean states Option failure as a postcondition over `Unit`, and an assertion `P` coerces
-to `fun _ => P`. So `signals False` works as written, and the generated specification
-shows it as `fun x => ⌜False⌝`. Two places need the `Unit` argument spelled out:
+`DivM` states divergence as a `Prop`, so `signals False` works as written. With an explicit
+`in Option` or `OptionT`, Lean states Option failure as a postcondition over `Unit`, so spell out
+the `Unit` binder:
 
-- An Option failure clause that binds further arguments, such as the environment of
-  `OptionT (ReaderT Nat Option)`: `signals (_ : Unit) (env : Nat) => env = 0`.
-- A handwritten `Triple` about an Option-based program, whose failure condition is
-  written `(fun _ => False)` or `↑False`. A bare `False` fixes `Triple`'s failure type to
-  `Prop` before the program's WP instance is found, so no coercion applies.
+- `in Option`: `signals (_ : Unit) => False`.
+- `in OptionT (ReaderT Nat Option)`: `signals (_ : Unit) (env : Nat) => env = 0`.
+- A handwritten `Triple` about an Option-based program: `(fun _ => False)`.
 
 > 📁 **Examples**:
 > - Basic arithmetic: [`Sqrt.lean`](Velvet/Examples/Sqrt.lean)
@@ -279,11 +277,11 @@ shows it as `fun x => ⌜False⌝`. Two places need the `Unit` argument spelled 
 
 ## 4. Total vs. Partial Correctness
 
-- **Total mode (default)**: Velvet `while` loops require a `decreasing` measure. Its type needs a `WellFoundedRelation`: `<` for `Nat`, lexicographic order for pairs such as `(phase, k)`. For an inferred Option-based monad, the default failure postcondition is `False`, so a proved contract excludes Option failure/divergence under its precondition.
-- **Partial mode**: `set_option velvet.semantics.termination "partial" in` allows `while` without a measure and changes the inferred Option failure postcondition to `True`. Normal returns must still satisfy `ensures`.
+- **Total mode (default)**: Velvet `while` loops require a `decreasing` measure. Its type needs a `WellFoundedRelation`: `<` for `Nat`, lexicographic order for pairs such as `(phase, k)`. For an inferred `DivM`-based monad, the default divergence postcondition is `False`, so a proved contract excludes divergence under its precondition.
+- **Partial mode**: `set_option velvet.semantics.termination "partial" in` allows `while` without a measure and changes the inferred divergence postcondition to `True`. Normal returns must still satisfy `ensures`.
 
-`for` loops have no `decreasing` clause. For Option-based methods, explicitly
-writing `signals True` allows failure or nontermination even in total mode.
+`for` loops have no `decreasing` clause. For `DivM`-based methods, explicitly
+writing `signals True` allows nontermination even in total mode.
 Use `prove_correct` to establish the contract; declaring the method alone does not prove it.
 
 > 📁 **Examples**:
@@ -580,7 +578,7 @@ Use ordinary `if` for Boolean conditions too.
 
 ## 8. Monad Lifting & Composition
 
-Velvet supports lifting between monad layers (`Id`, `Option`, `ExceptT`, `StateT`, `ReaderT`, and custom lifts) and interoperates with Lean intrinsic verification.
+Velvet supports lifting between monad layers (`Id`, `DivM`, `Option`, `ExceptT`, `StateT`, `ReaderT`, and custom lifts) and interoperates with Lean intrinsic verification.
 
 > 📁 **Examples**: [`LiftingExamples.lean`](Velvet/Examples/LiftingExamples.lean), [`VelvetAndIntrinsicVerification.lean`](Velvet/Examples/VelvetAndIntrinsicVerification.lean)
 
@@ -648,7 +646,7 @@ All examples are located in [`Velvet/Examples/`](Velvet/Examples):
 | [`NonDet.lean`](Velvet/Examples/NonDet.lean) | Demonic/angelic choice, finders, loops, and execution |
 | [`Testing.lean`](Velvet/Examples/Testing.lean) | Generated contract checkers and custom decidability |
 
-## 11. Case Studies
+## 10. Case Studies
 
 Larger case studies live in [`CaseStudies/`](CaseStudies/), which is a **separate
 Lake package**. The root `velvet` package does not depend on Mathlib and must

@@ -51,7 +51,7 @@ theorem countState_explicit : countState.spec_triple := by
 
 theorem boundedIncrement_explicit (limit : Nat) :
     Triple (boundedIncrement limit) (fun s => s < limit)
-      (fun current s => current < limit ∧ s = current + 1) (fun _ => False) := by
+      (fun current s => current < limit ∧ s = current + 1) False := by
   velvet_vcgen [boundedIncrement]
   case within_limit =>
     show
@@ -63,7 +63,7 @@ theorem boundedIncrement_explicit (limit : Nat) :
     grind
 
 theorem countRange_explicit (n : Nat) :
-    Triple (countRange n) (fun _ => True) (fun r s => r = n ∧ s = n) (fun _ => False) := by
+    Triple (countRange n) (fun _ => True) (fun r s => r = n ∧ s = n) False := by
   velvet_vcgen [countRange]
   -- Facts lifted from the loop's precondition are plain propositions, not `⌜p⌝ s`.
   case count_done =>

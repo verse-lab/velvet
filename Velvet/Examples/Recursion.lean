@@ -109,7 +109,7 @@ theorem fibFor_correct : fibFor.spec_triple := by
   unfold fibFor.spec_triple
   velvet_vcgen [fibFor, fibAccSpec] with finish
 
-method rec spinRecStateM returns (res : Nat) in StateT Nat Option
+method rec spinRecStateM returns (res : Nat) in StateT Nat DivM
   requires (s : Nat) => True
   signals True
   ensures (s : Nat) => res = 2
@@ -120,7 +120,7 @@ prove_correct spinRecStateM by
   fixpoint_induction spinRecStateM
   all_goals velvet_vcgen with finish
 
-method rec countdownRec (n : Nat) returns (res : Nat) in Option
+method rec countdownRec (n : Nat) returns (res : Nat) in DivM
   signals True
   ensures res = 0
 do
@@ -135,28 +135,28 @@ prove_correct countdownRec by
 
 /-! A statement about `countdownRec` other than its contract. -/
 theorem countdownRec_le :
-    ∀ n, ⦃ True ⦄ countdownRec n ⦃ fun res => ⌜res ≤ n⌝; fun _ => ⌜True⌝ ⦄ := by
+    ∀ n, ⦃ True ⦄ countdownRec n ⦃ fun res => ⌜res ≤ n⌝; ⌜True⌝ ⦄ := by
   fixpoint_induction countdownRec
   all_goals velvet_vcgen with finish
 
 /-! `fixpoint_induction` has no rule for `∃`, so it leaves the admissibility of that part as goal
 `adm`, to prove directly. -/
 theorem countdownRec_exists :
-    ∃ k, ∀ n, ⦃ ⌜n < k⌝ ⦄ countdownRec n ⦃ fun res => ⌜res = 0⌝; fun _ => ⌜True⌝ ⦄ := by
+    ∃ k, ∀ n, ⦃ ⌜n < k⌝ ⦄ countdownRec n ⦃ fun res => ⌜res = 0⌝; ⌜True⌝ ⦄ := by
   fixpoint_induction countdownRec
   case step =>
     refine ⟨0, ?_⟩
     velvet_vcgen with finish
   case adm =>
     -- `k = 0` works for every approximation, so the statement is `True` of each of them.
-    have h : ∀ p : Nat → Option Nat,
-        ∃ k, ∀ n, ⦃ ⌜n < k⌝ ⦄ p n ⦃ fun res => ⌜res = 0⌝; fun _ => ⌜True⌝ ⦄ :=
+    have h : ∀ p : Nat → DivM Nat,
+        ∃ k, ∀ n, ⦃ ⌜n < k⌝ ⦄ p n ⦃ fun res => ⌜res = 0⌝; ⌜True⌝ ⦄ :=
       fun p => ⟨0, fun n => ⟨by simp⟩⟩
     simp only [h]
     exact admissible_const_true
 
 /-! `k` stays fixed in the recursive calls, so it is introduced; `n` stays quantified. -/
-method rec addTo (n : Nat) (k : Nat) returns (res : Nat) in Option
+method rec addTo (n : Nat) (k : Nat) returns (res : Nat) in DivM
   signals True
   ensures res = n + k
 do
@@ -172,7 +172,7 @@ prove_correct addTo by
   all_goals velvet_vcgen with finish
 
 /-! Parameterized recursive method with program parameter `(n : Nat)` and ghost `given (g : Nat)` -/
-method rec countdownWithGiven (n : Nat) returns (res : Nat) in Option
+method rec countdownWithGiven (n : Nat) returns (res : Nat) in DivM
   given (g : Nat)
   signals True
   ensures res = 0 ∧ g = g
@@ -190,7 +190,7 @@ prove_correct countdownWithGiven by
 
 /-! McCarthy's 91 function: nested recursion, where the inner call's result is the outer call's
 argument. The induction hypothesis holds for every argument, so it applies at both calls. -/
-method rec f91 (n : Nat) returns (res : Nat) in Option
+method rec f91 (n : Nat) returns (res : Nat) in DivM
   signals True
   ensures res = if n > 100 then n - 10 else 91
 do
@@ -205,7 +205,7 @@ prove_correct f91 by
   all_goals velvet_vcgen with finish
 
 /-! Two triples proved together: each is the other's induction hypothesis at the recursive call. -/
-method rec parity (n : Nat) returns (res : Bool) in Option
+method rec parity (n : Nat) returns (res : Bool) in DivM
   signals True
   ensures True
 do
@@ -216,8 +216,8 @@ do
     return !r
 
 theorem parity_even_odd :
-    (∀ n, ⦃ ⌜n % 2 = 0⌝ ⦄ parity n ⦃ fun r => ⌜r = true⌝; fun _ => ⌜True⌝ ⦄) ∧
-    (∀ n, ⦃ ⌜n % 2 = 1⌝ ⦄ parity n ⦃ fun r => ⌜r = false⌝; fun _ => ⌜True⌝ ⦄) := by
+    (∀ n, ⦃ ⌜n % 2 = 0⌝ ⦄ parity n ⦃ fun r => ⌜r = true⌝; ⌜True⌝ ⦄) ∧
+    (∀ n, ⦃ ⌜n % 2 = 1⌝ ⦄ parity n ⦃ fun r => ⌜r = false⌝; ⌜True⌝ ⦄) := by
   fixpoint_induction parity
   case step =>
     -- Keeps the conjunction: clearing it hits the bug in `SplitAfterClear.lean`.

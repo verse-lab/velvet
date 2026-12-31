@@ -9,16 +9,16 @@ namespace Velvet.Examples.NonDet
 
 /-- Demonic extraction preserves triples for every exceptional postcondition,
 including both partial- and total-correctness endpoints. -/
-example {α : Type} (s : DemonicT Option α) (pre : Prop)
-    (post : α → Prop) (epost : Unit → Prop) (h : Triple s pre post epost) :
+example {α : Type} (s : DemonicT DivM α) (pre : Prop)
+    (post : α → Prop) (epost : Prop) (h : Triple s pre post epost) :
     Triple s.run pre post epost := by
   exact Soundness.DemonicChoice.ExtractNonDet.extract_refines h
 
 /- ============================================================================
-   1. Basic Demonic Choice (`DemonicT Option`)
+   1. Basic Demonic Choice (`DemonicT DivM`)
    ============================================================================ -/
 
-method pickGreater (inp : Nat) returns (res : Nat) in DemonicT Option
+method pickGreater (inp : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res > inp + 10
 do
@@ -32,11 +32,11 @@ prove_correct pickGreater by
     exact hnone ⟨inp + 201, by omega⟩
   case ensures1 => grind
 
-/-- Extraction evaluates the choice constructively using `findNat`: `10 + 200 = 210` -> `some 211`. -/
-example : (pickGreater 10).run = some 211 := by native_decide
+/-- Extraction evaluates the choice constructively using `findNat`: `10 + 200 = 210` -> `.ret 211`. -/
+example : (pickGreater 10).run = .ret 211 := by native_decide
 
 /-- Non-deterministic choice specifying an explicit finder via `using`. -/
-method pickWithCustomHint (inp : Nat) returns (res : Nat) in DemonicT Option
+method pickWithCustomHint (inp : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res = inp + 42
 do
@@ -46,10 +46,10 @@ do
 prove_correct pickWithCustomHint by
   velvet_vcgen [pickWithCustomHint] with finish
 
-example : (pickWithCustomHint 10).run = some 52 := by native_decide
+example : (pickWithCustomHint 10).run = .ret 52 := by native_decide
 
 /-- Non-deterministic choice specifying an explicit `Findable` instance via `using`. -/
-method pickWithExplicitInstance (inp : Nat) returns (res : Nat) in DemonicT Option
+method pickWithExplicitInstance (inp : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res = inp + 1
 do
@@ -59,10 +59,10 @@ do
 prove_correct pickWithExplicitInstance by
   velvet_vcgen [pickWithExplicitInstance] with finish
 
-example : (pickWithExplicitInstance 10).run = some 11 := by native_decide
+example : (pickWithExplicitInstance 10).run = .ret 11 := by native_decide
 
 -- Multiple consecutive non-deterministic choices in sequence.
-method pickTwoSum (target : Nat) returns (res : Nat) in DemonicT Option
+method pickTwoSum (target : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures ensures_sum : res = target + 5
 do
@@ -80,10 +80,10 @@ prove_correct pickTwoSum by
     contradiction
   case ensures_sum => grind
 
-example : (pickTwoSum 10).run = some 15 := by native_decide
+example : (pickTwoSum 10).run = .ret 15 := by native_decide
 
 -- Demonic choice combined with `NonDetT.assume`.
-method pickDemonicWithAssume (n : Nat) returns (res : Nat) in DemonicT Option
+method pickDemonicWithAssume (n : Nat) returns (res : Nat) in DemonicT DivM
   requires n_pos : n > 0
   signals False
   ensures ensures_bound : res ≥ n
@@ -102,10 +102,10 @@ prove_correct pickDemonicWithAssume by
     exact hnone x.property
   case ensures_bound => grind
 
-example : (pickDemonicWithAssume 7).run = some 7 := by native_decide
+example : (pickDemonicWithAssume 7).run = .ret 7 := by native_decide
 
 -- Conditional non-deterministic choice based on branching control flow.
-method pickBranch (flag : Bool) (x : Nat) returns (res : Nat) in DemonicT Option
+method pickBranch (flag : Bool) (x : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures branch_true : flag = true → res > x
   ensures branch_false : flag = false → res = 0
@@ -125,14 +125,14 @@ prove_correct pickBranch by
   case branch_false => grind
   case branch_true => grind
 
-example : (pickBranch true 5).run = some 16 := by native_decide
-example : (pickBranch false 5).run = some 0 := by native_decide
+example : (pickBranch true 5).run = .ret 16 := by native_decide
+example : (pickBranch false 5).run = .ret 0 := by native_decide
 
 /- ============================================================================
    2. Finite Domain Search (`Finitary`)
    ============================================================================ -/
 
-method pickSquare (n : Nat) returns (res : Nat) in DemonicT Option
+method pickSquare (n : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res * res = 16
 do
@@ -146,13 +146,13 @@ prove_correct pickSquare by
     contradiction
   case ensures1 => grind
 
-example : (pickSquare 0).run = some 4 := by native_decide
+example : (pickSquare 0).run = .ret 4 := by native_decide
 
 /- ============================================================================
-   3. Loops in Demonic Non-Determinism (`DemonicT Option`)
+   3. Loops in Demonic Non-Determinism (`DemonicT DivM`)
    ============================================================================ -/
 
-method loopDemonic (n : Nat) returns (res : Nat) in DemonicT Option
+method loopDemonic (n : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res = n
 do
@@ -174,13 +174,13 @@ prove_correct loopDemonic by
   case h_done => grind
   case ensures1 => grind
 
-example : (loopDemonic 5).run = some 5 := by native_decide
+example : (loopDemonic 5).run = .ret 5 := by native_decide
 
 -- For positive `n`, the only permitted choice is `step = 0`, so this loop
 -- actually diverges. Partial correctness can therefore prove an unreachable
 -- normal postcondition.
 set_option velvet.semantics.termination "partial" in
-method zeroStepForever (n : Nat) returns (res : Nat) in DemonicT Option
+method zeroStepForever (n : Nat) returns (res : Nat) in DemonicT DivM
   requires positive : 0 < n
   signals divergence_allowed : True
   ensures unreachable : False
@@ -202,7 +202,7 @@ prove_correct zeroStepForever by
 -- The extracted finder always chooses `step = 0`, so for `n > 0` this loop
 -- stutters forever. Its partial specification only describes terminating runs.
 set_option velvet.semantics.termination "partial" in
-method stutteringLoop (n : Nat) returns (res : Nat) in DemonicT Option
+method stutteringLoop (n : Nat) returns (res : Nat) in DemonicT DivM
   signals divergence_allowed : True
   ensures reached_end : res = n
 do
@@ -220,7 +220,7 @@ prove_correct stutteringLoop by
   velvet_vcgen [stutteringLoop] with finish
 
 /-- A loop with non-deterministic choice inside the loop body. -/
-method loopWithChoice (n : Nat) returns (res : Nat) in DemonicT Option
+method loopWithChoice (n : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res ≥ n
 do
@@ -237,10 +237,10 @@ do
 prove_correct loopWithChoice by
   velvet_vcgen [loopWithChoice] with finish
 
-example : (loopWithChoice 10).run = some 10 := by native_decide
+example : (loopWithChoice 10).run = .ret 10 := by native_decide
 
 /-- A bounded accumulator loop choosing step sizes ≤ 2 non-deterministically. -/
-method loopAccum (n : Nat) returns (res : Nat) in DemonicT Option
+method loopAccum (n : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures res ≤ n * 2
 do
@@ -263,14 +263,14 @@ prove_correct loopAccum by
     contradiction
   all_goals grind
 
-example : (loopAccum 5).run = some 0 := by native_decide
+example : (loopAccum 5).run = .ret 0 := by native_decide
 
 /- ============================================================================
-   4. Angelic Non-Determinism (`AngelicT Option`)
+   4. Angelic Non-Determinism (`AngelicT DivM`)
    ============================================================================ -/
 
 /-- An angelic program choosing a boolean witness. -/
-method pickAngelic (n : Nat) returns (res : Nat) in AngelicT Option
+method pickAngelic (n : Nat) returns (res : Nat) in AngelicT DivM
   signals False
   ensures res > n
 do
@@ -280,10 +280,10 @@ do
 prove_correct pickAngelic by
   velvet_vcgen [pickAngelic] with try finish
 
-example : (pickAngelic 10).run = some 11 := by native_decide
+example : (pickAngelic 10).run = .ret 11 := by native_decide
 
 /-- An angelic program choosing a positive natural increment. -/
-method pickAngelicChoice (n : Nat) returns (res : Nat) in AngelicT Option
+method pickAngelicChoice (n : Nat) returns (res : Nat) in AngelicT DivM
   signals False
   ensures res > n
 do
@@ -294,10 +294,10 @@ prove_correct pickAngelicChoice by
   velvet_vcgen [pickAngelicChoice] with try finish
   case diff => exact Nat.zero_lt_one
 
-example : (pickAngelicChoice 10).run = some 11 := by native_decide
+example : (pickAngelicChoice 10).run = .ret 11 := by native_decide
 
 /-- Synthesizing a non-trivial factor of 10 angelically. -/
-method findDivisor (n : Nat) returns (d : Nat) in AngelicT Option
+method findDivisor (n : Nat) returns (d : Nat) in AngelicT DivM
   signals False
   ensures d > 1 ∧ d < 10 ∧ 10 % d = 0
 do
@@ -309,11 +309,11 @@ prove_correct findDivisor by
   case vc3 => exact 2
   case cand => decide
 
-example : (findDivisor 10).run = some 2 := by native_decide
+example : (findDivisor 10).run = .ret 2 := by native_decide
 
-/-- A `while` loop executing within `AngelicT Option` with non-deterministic choice
+/-- A `while` loop executing within `AngelicT DivM` with non-deterministic choice
 inside the loop body. -/
-method loopAngelic (n : Nat) returns (res : Nat) in AngelicT Option
+method loopAngelic (n : Nat) returns (res : Nat) in AngelicT DivM
   signals False
   ensures res = n
 do
@@ -330,21 +330,21 @@ do
 prove_correct loopAngelic by
   velvet_vcgen [loopAngelic] with try finish
 
-example : (loopAngelic 5).run = some 5 := by native_decide
+example : (loopAngelic 5).run = .ret 5 := by native_decide
 
 /- ============================================================================
-   5. Stateful Non-Determinism (`DemonicT (StateT σ Option)`)
+   5. Stateful Non-Determinism (`DemonicT (StateT σ DivM)`)
    ============================================================================ -/
 
-def incCounter : DemonicT (StateT Nat Option) Nat := do
-  let s ← monadLift (get : StateT Nat Option Nat)
+def incCounter : DemonicT (StateT Nat DivM) Nat := do
+  let s ← monadLift (get : StateT Nat DivM Nat)
   let (step : Nat) :| step ≥ 1
-  monadLift (set (s + step) : StateT Nat Option PUnit)
+  monadLift (set (s + step) : StateT Nat DivM PUnit)
   return s + step
 
-example : (incCounter.run 10) = some (11, 11) := by native_decide
+example : (incCounter.run 10) = .ret (11, 11) := by native_decide
 
-method pickNegativeInt (target : Int) returns (res : Int) in DemonicT Option
+method pickNegativeInt (target : Int) returns (res : Int) in DemonicT DivM
   signals False
   ensures bound : res < target
 do
@@ -358,15 +358,15 @@ prove_correct pickNegativeInt by
     exact hnone ⟨target - 1, by omega⟩
   case bound => grind
 
-example : (pickNegativeInt (-5)).run = some (-6) := by native_decide
-example : (pickNegativeInt 3).run = some 0 := by native_decide
+example : (pickNegativeInt (-5)).run = .ret (-6) := by native_decide
+example : (pickNegativeInt 3).run = .ret 0 := by native_decide
 
 /-- Non-deterministic interval contraction:
 A loop repeatedly contracts `[low, high]` by picking an arbitrary partition point `mid`
 in `[low, high)` and updating `low := mid + 1`.
 Stresses termination with variable non-deterministic strides.
 All loop VCs verified with explicit `case` proofs using `grind`. -/
-method bisectDemonic (high : Nat) returns (res : Nat) in DemonicT Option
+method bisectDemonic (high : Nat) returns (res : Nat) in DemonicT DivM
   signals False
   ensures bounds_equal : res = high
 do
@@ -392,13 +392,13 @@ prove_correct bisectDemonic by
   case inv_bounds => grind
   case h_done => grind
 
-example : (bisectDemonic 10).run = some 10 := by native_decide
+example : (bisectDemonic 10).run = .ret 10 := by native_decide
 
 /-- Non-deterministic 2D Manhattan grid walk:
 Starting from `(0, 0)`, in each step the system nondeterministically chooses
 a directional step from `Fin 2 × Fin 2` such that `dx + dy = 1`.
 Because `Fin 2 × Fin 2` has a `Finitary` instance, it evaluates constructively at runtime! -/
-method gridWalk (n : Nat) returns (pos : Nat × Nat) in DemonicT Option
+method gridWalk (n : Nat) returns (pos : Nat × Nat) in DemonicT DivM
   signals False
   ensures total_dist : pos.1 + pos.2 = n
 do
@@ -429,7 +429,7 @@ prove_correct gridWalk by
   case inv_diag => grind
   case h_done => grind
 
-example : (gridWalk 5).run = some (0, 5) := by native_decide
+example : (gridWalk 5).run = .ret (0, 5) := by native_decide
 
 public structure TokenState where
   spent : Nat
@@ -440,7 +440,7 @@ public structure TokenState where
 Given an initial budget `capacity`, a consumer nondeterministically demands a
 batch `req` with `1 ≤ req ∧ req ≤ rem` in each iteration until the budget is exhausted.
 Maintains the conservation invariant `spent + rem = capacity`. -/
-method allocateTokens (capacity : Nat) returns (res : TokenState) in DemonicT Option
+method allocateTokens (capacity : Nat) returns (res : TokenState) in DemonicT DivM
   signals False
   ensures conservation : res.spent + res.remaining = capacity
   ensures exhausted : res.remaining = 0
@@ -470,7 +470,7 @@ prove_correct allocateTokens by
   case inv_budget => grind
   case h_done => grind
 
-example : (allocateTokens 10).run = some ⟨10, 0⟩ := by native_decide
+example : (allocateTokens 10).run = .ret ⟨10, 0⟩ := by native_decide
 
 public structure PartitionLists where
   pivot : Nat
@@ -486,7 +486,7 @@ Stresses:
 - Dual list accumulators
 - Universal quantifications over dynamic sublists in loop invariants
 - Discharges all 23 VCs with explicit `case <name> => grind` proofs! -/
-method partitionLists (xs : List Nat) returns (res : PartitionLists) in DemonicT Option
+method partitionLists (xs : List Nat) returns (res : PartitionLists) in DemonicT DivM
   requires h_len : xs.length > 0
   signals False
   ensures pivot_in_list : res.pivot ∈ xs
@@ -543,7 +543,7 @@ prove_correct partitionLists by
   case inv_len => grind
   case h_done => grind
 
-example : (partitionLists [5, 2, 8, 1, 9, 3]).run = some ⟨5, [3, 1, 2, 5], [9, 8]⟩ := by native_decide
+example : (partitionLists [5, 2, 8, 1, 9, 3]).run = .ret ⟨5, [3, 1, 2, 5], [9, 8]⟩ := by native_decide
 
 /- ============================================================================
    6. Every kind of non-deterministic `while` loop
@@ -553,7 +553,7 @@ example : (partitionLists [5, 2, 8, 1, 9, 3]).run = some ⟨5, [3, 1, 2, 5], [9,
    ============================================================================ -/
 
 /-- Read `n` items from a source that returns one or two items per read. -/
-method batchedRead (n : Nat) returns (reads : Nat) in DemonicT Option
+method batchedRead (n : Nat) returns (reads : Nat) in DemonicT DivM
   signals False
   ensures at_most_n : reads ≤ n
 do
@@ -572,7 +572,7 @@ prove_correct batchedRead by
   velvet_vcgen [batchedRead] with finish
 
 /-- Send `total` bytes over a channel that accepts one or two bytes at a time. -/
-method chunkedSend (total : Nat) returns (sent : Nat) in DemonicT Option
+method chunkedSend (total : Nat) returns (sent : Nat) in DemonicT DivM
   signals False
   ensures all_sent : sent = total
 do
@@ -591,7 +591,7 @@ prove_correct chunkedSend by
 
 /-- Try an operation up to `maxAttempts` times; it reports status `0` on success. Return the
 attempt that succeeded. -/
-method retry (maxAttempts : Nat) returns (res : Option Nat) in DemonicT Option
+method retry (maxAttempts : Nat) returns (res : Option Nat) in DemonicT DivM
   signals False
   ensures within_budget : ∀ k, res = some k → k < maxAttempts
 do
@@ -609,7 +609,7 @@ prove_correct retry by
   velvet_vcgen [retry] with finish
 
 /-- `retry`, returning how many attempts were made. -/
-method retryCount (maxAttempts : Nat) returns (used : Nat) in DemonicT Option
+method retryCount (maxAttempts : Nat) returns (used : Nat) in DemonicT DivM
   signals False
   ensures within_budget : used ≤ maxAttempts
 do
@@ -629,7 +629,7 @@ prove_correct retryCount by
 
 /-- Pick any number, then count it down. No `Nat` bounds the iterations before the pick, so the
 measure is a lexicographic pair (verse-lab/velvet#35). -/
-method pickThenCount returns (res : Nat) in DemonicT Option
+method pickThenCount returns (res : Nat) in DemonicT DivM
   signals False
   ensures res = 0
 do
@@ -655,7 +655,7 @@ prove_correct pickThenCount by
 
 set_option velvet.semantics.termination "partial" in
 /-- Poll a service until it reports ready, which may never happen. -/
-method pollUntilReady returns (polls : Nat) in DemonicT Option
+method pollUntilReady returns (polls : Nat) in DemonicT DivM
   signals divergence_allowed : True
   ensures polled : 1 ≤ polls
 do
@@ -675,7 +675,7 @@ prove_correct pollUntilReady by
 
 set_option velvet.semantics.termination "partial" in
 /-- Rejection sampling: draw values until one is at least `t`. -/
-method sampleAtLeast (t : Nat) returns (v : Nat) in DemonicT Option
+method sampleAtLeast (t : Nat) returns (v : Nat) in DemonicT DivM
   signals divergence_allowed : True
   ensures accepted : t ≤ v
 do
@@ -693,7 +693,7 @@ prove_correct sampleAtLeast by
 
 set_option velvet.semantics.termination "partial" in
 /-- Rejection sampling written with an early `return`. -/
-method sampleAtLeastReturn (t : Nat) returns (v : Nat) in DemonicT Option
+method sampleAtLeastReturn (t : Nat) returns (v : Nat) in DemonicT DivM
   signals divergence_allowed : True
   ensures accepted : t ≤ v
 do
@@ -710,7 +710,7 @@ prove_correct sampleAtLeastReturn by
 
 set_option velvet.semantics.termination "partial" in
 /-- Rejection sampling into `[lo, hi]`, accepting `lo` as soon as it is drawn. -/
-method sampleInRange (lo hi : Nat) returns (v : Nat) in DemonicT Option
+method sampleInRange (lo hi : Nat) returns (v : Nat) in DemonicT DivM
   signals divergence_allowed : True
   ensures in_range : lo ≤ v ∧ v ≤ hi
 do

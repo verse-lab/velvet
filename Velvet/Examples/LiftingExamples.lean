@@ -8,14 +8,14 @@ open Lean.Order
 
 namespace Velvet.Examples.Lifting
 
-/-! ## Scenario 1: `Option` → `StateT Nat Option`
+/-! ## Scenario 1: `DivM` → `StateT Nat DivM`
 
-B is a plain `Option` method (the default method monad). A adds a state layer on
+B is a plain `DivM` method (the default method monad). A adds a state layer on
 top and calls B; do-notation inserts `liftM (bump n)` because `bind` expects a
-`StateT Nat Option` computation.
+`StateT Nat DivM` computation.
 -/
 
--- Program B: total-correctness method in `Option`; fails iff `n = 0`.
+-- Program B: total-correctness method in `DivM`.
 method bump (n : Nat) returns (res : Nat)
   requires n ≠ 0
   ensures res = n + 1
@@ -29,7 +29,7 @@ prove_correct bump by
 --
 -- Note that A's `requires` must be strong enough for the call: dropping
 -- `n ≠ 0` here leaves B's precondition `¬n = 0` as an unsolved call-site VC.
-method outerBump (n : Nat) returns (res : Nat) in StateT Nat Option
+method outerBump (n : Nat) returns (res : Nat) in StateT Nat DivM
   requires (s : Nat) => n ≠ 0
   signals False
   ensures (s : Nat) => res = n + 1 ∧ s = res
@@ -51,7 +51,7 @@ theorem outerBump_explicit : outerBump.spec_triple := by
   case signals1 => grind
   case ensures1 => grind
 
-/-! ## Scenario 2: `ExceptT String Option` → `StateT Nat (ExceptT String Option)`
+/-! ## Scenario 2: `ExceptT String DivM` → `StateT Nat (ExceptT String DivM)`
 
 B is an auto-stacked exception method throwing `"n is odd"`; A adds a state
 dimension. Under the lift, B's error channel flows into A's error channel, so
@@ -72,7 +72,7 @@ do
 prove_correct checkedHalf by
   velvet_vcgen [checkedHalf] with finish
 
-method outerHalf (n : Nat) returns (res : Nat) in StateT Nat (ExceptT String Option)
+method outerHalf (n : Nat) returns (res : Nat) in StateT Nat (ExceptT String DivM)
   requires (s : Nat) => True
   signals err_odd : (e : String) => e = "n is odd"
   signals False
@@ -87,7 +87,7 @@ prove_correct outerHalf by
 
 /-- Explicit discharge: `'err_odd'` ties the error raised by the lifted call to
 A's `signals` clause (the hypothesis records B's own signal postcondition), and
-`'signals2'` composes the innermost `Option` failure channels. -/
+`'signals2'` composes the innermost divergence channels. -/
 theorem outerHalf_explicit : outerHalf.spec_triple := by
   unfold outerHalf.spec_triple
   velvet_vcgen [outerHalf]
@@ -161,16 +161,27 @@ public theorem triple_monadLift_option_exceptTString
   apply Triple.intro
   cases x <;> simp [ExceptT.wp_apply_eq, Option.wp_apply_eq, MonadLift.monadLift, ExceptT.run_mk]
 
+-- Program B, in `Option` this time, so that calling it needs the lift above.
+method bumpOpt (n : Nat) returns (res : Nat) in Option
+  requires n ≠ 0
+  signals (_ : Unit) => False
+  ensures res = n + 1
+do
+  return n + 1
+
+prove_correct bumpOpt by
+  velvet_vcgen [bumpOpt] with finish
+
 -- Program A: stateful wrapper around B across the custom lift. Same shape as
 -- `outerBump`, now over `StateT Nat (ExceptT String Option)`; the `signals`
 -- clause admits exactly the one error our lift can produce.
 method outerSafe (n : Nat) returns (res : Nat) in StateT Nat (ExceptT String Option)
   requires (s : Nat) => n ≠ 0
   signals boom : (e : String) => e = optionLiftError
-  signals False
+  signals (_ : Unit) => False
   ensures (s : Nat) => res = n + 1 ∧ s = res
 do
-  let x ← bump n
+  let x ← bumpOpt n
   set x
   return x
 

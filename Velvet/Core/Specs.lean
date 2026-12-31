@@ -30,9 +30,6 @@ public def specTermToTerm (stx : TSyntax `velvSpecTerm) : MacroM (TSyntax `term)
   else
     pure ⟨inner⟩
 
-/-- Option failure is a postcondition over `Unit`; an assertion states it for every argument. -/
-public instance {Pred : Type u} [Assertion Pred] : Coe Pred (Unit → Pred) := ⟨fun p _ => p⟩
-
 variable {m : Type u → Type v} {Pred EPred : Type u}
 
 /-- A runtime no-op that introduces an assertion into verification conditions. -/

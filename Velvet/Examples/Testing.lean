@@ -58,7 +58,7 @@ example : Nat → Nat → Bool → Nat → TestVerdict := stacked.check
 method checked (bad : Bool) returns (result : Nat) in ExceptT String (StateT Nat Option)
   requires (s : Nat) => s < 100
   signals (e : String) (s : Nat) => e = "bad" ∧ s = 42
-  signals False
+  signals (_ : Unit) => False
   ensures (s : Nat) => result = s
 do
   set 42
@@ -145,27 +145,27 @@ prove_postcondition_decidable_for withdraw by
 #guard withdraw.check 11 10 10 == .discard
 #guard withdraw.check 3 10 8 == .discard
 
-method explicitFailure returns (result : Nat)
+method explicitDivergence returns (result : Nat)
   requires True
   ensures result = 0
 do
-  failure
+  DivM.div
 
-#derive_tester_for explicitFailure
-#guard explicitFailure.check == .fail
+#derive_tester_for explicitDivergence
+#guard explicitDivergence.check == .fail
 
 -- Changing the exception contract changes the verdict for the same outcome.
-method permittedFailure returns (result : Nat)
+method permittedDivergence returns (result : Nat)
   requires True
   signals True
   ensures result = 0
 do
-  failure
+  DivM.div
 
-#derive_tester_for permittedFailure
-#guard permittedFailure.check == .pass
+#derive_tester_for permittedDivergence
+#guard permittedDivergence.check == .pass
 
--- Unit is still a real exception value for Except Unit, unlike Option failure.
+-- Unit is still a real exception value for Except Unit, unlike divergence.
 method unitException returns (result : Nat) in Except Unit
   requires True
   signals (e : Unit) => e = ()
@@ -221,7 +221,7 @@ do
 method optional (present : Bool) returns (result : Nat) in OptionT (ReaderT Nat Option)
   requires (env : Nat) => env < 10
   signals (_ : Unit) (env : Nat) => env = 0
-  signals False
+  signals (_ : Unit) => False
   ensures (env : Nat) => result = env
 do
   if present then return ← read

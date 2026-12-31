@@ -149,8 +149,7 @@ private meta partial def liftNamedAssertion (name stx value type : Expr) : TermE
 assertion itself, before Lean's type mismatch would. -/
 private meta def checkAssertionArgs (name : Expr) (valueStx : Syntax) (valueType expected : Expr) :
     TermElabM Unit := do
-  -- It fits if Lean accepts it, possibly through a coercion, e.g. `False` as an `Option` failure
-  -- condition `Unit → Prop`.
+  -- It fits if Lean accepts it, possibly through a coercion.
   let saved ← saveState
   let fits ← try
       discard <| ensureHasType expected (← mkFreshExprMVar valueType)

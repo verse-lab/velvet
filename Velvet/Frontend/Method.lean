@@ -13,6 +13,7 @@ public meta import Velvet.Core.Named
 public import Velvet.Core.Specs
 public meta import Velvet.Core.Specs
 public import Velvet.Core.AssertionTypes
+public import Velvet.Core.DivM
 public import Velvet.Core.Loop
 public meta import Velvet.Core.Loop
 public import Velvet.Core.VCGen
@@ -50,9 +51,9 @@ public meta def elaborateMethod (ctx : MethodElabContext) : CommandElabM Unit :=
     -- range with `Named.sourceRefTerm`; a quotation-generated `fun` wrapper would instead make
     -- that range start in this file (the macro quotation), not at the user's clause.
     let post ← `(fun ($(ctx.retId) : $(ctx.retType)) => $postBody)
-    -- Default `signals` for the base `Option` monad (no `in <MonadStack>` and no explicit
-    -- `signals`): total correctness forbids failure (`False`), partial permits it (`True`).
-    -- It is also reused as the innermost `Option` failure postcondition of an auto-generated
+    -- Default `signals` for the base `DivM` monad (no `in <MonadStack>` and no explicit
+    -- `signals`): total correctness forbids divergence (`False`), partial permits it (`True`).
+    -- It is also reused as the innermost `DivM` divergence postcondition of an auto-generated
     -- `ExceptT` stack.
     let defaultSig : TSyntax `term ←
       match ctx.termination with
@@ -68,15 +69,15 @@ public meta def elaborateMethod (ctx : MethodElabContext) : CommandElabM Unit :=
     else if ctx.signalsClauses.isEmpty then
       sigTerms := #[defaultSig]
       sigNames := #[`termination_semantics]
-      monadStack' ← `(term| Option $(ctx.retType))
+      monadStack' ← `(term| DivM $(ctx.retType))
     else
       let mut exTypes : Array (TSyntax `term) := #[]
-      let mut hasOptionSignal := false
+      let mut hasDivSignal := false
       for (c, i) in ctx.signalsClauses.zipIdx do
         if c.binders.isEmpty then
           unless i + 1 == ctx.signalsClauses.size do
-            throwErrorAt c.stx "a binderless `signals` clause describes Option failure and must be last"
-          hasOptionSignal := true
+            throwErrorAt c.stx "a binderless `signals` clause describes divergence and must be last"
+          hasDivSignal := true
           continue
         if c.binders.size != 1 then
           /- Each inferred ExceptT layer requires one typed exception binder. -/
@@ -88,7 +89,7 @@ public meta def elaborateMethod (ctx : MethodElabContext) : CommandElabM Unit :=
         let some ty := b.type
           | throwErrorAt b.stx "expected a typed binder `(x : T)` in `signals` when no `in` monad stack is given"
         exTypes := exTypes.push ty
-      if !hasOptionSignal then
+      if !hasDivSignal then
         sigTerms := sigFunTerms.push defaultSig
         sigNames := sigNamesBase.push `termination_semantics
       monadStack' ← liftMacroM <| mkExceptTStackType ctx.retType exTypes

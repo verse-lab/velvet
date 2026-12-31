@@ -8,6 +8,7 @@ public import Velvet.Core.Named
 public meta import Velvet.Core.Named
 public import Velvet.Core.Specs
 public meta import Velvet.Core.Specs
+public import Velvet.Core.DivM
 public meta import Lean.Parser
 public meta import Lean.Elab.Command
 
@@ -46,10 +47,10 @@ public meta def buildFun (binders : Array AssertionBinder) (body : TSyntax `term
   -- Span the user's binders and body, so that errors about the assertion point at it.
   withRef (mkNullNode #[first.stx, body]) `(term| fun $funBinders* => $body)
 
-/-- Build `ExceptT e₁ (ExceptT e₂ … Option) retType` from the signal exception types. -/
+/-- Build `ExceptT e₁ (ExceptT e₂ … DivM) retType` from the signal exception types. -/
 public meta def mkExceptTStackType (retType : TSyntax `term) (exTypes : Array (TSyntax `term)) :
     MacroM (TSyntax `term) := do
-  let mut stack : TSyntax `term ← `(term| Option)
+  let mut stack : TSyntax `term ← `(term| DivM)
   for t in exTypes.reverse do
     stack ← `(term| ExceptT $t $stack)
   `(term| $stack $retType)

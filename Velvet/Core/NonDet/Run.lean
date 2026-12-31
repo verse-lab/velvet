@@ -2,6 +2,7 @@ module
 
 public import Velvet.Core.NonDet.Defs
 public import Velvet.Core.Loop.Gadgets
+public import Velvet.Core.DivM
 
 open Lean.Order
 
@@ -17,6 +18,9 @@ public class CCPOBot (m : Type u → Type v) where
 
 public instance : CCPOBot Option where
   compBot := none
+
+public instance : CCPOBot DivM where
+  compBot := .div
 
 public instance [CCPOBot m] : CCPOBot (ReaderT ρ m) where
   compBot := fun _ => CCPOBot.compBot

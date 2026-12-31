@@ -1,6 +1,7 @@
 module
 
 public import Velvet.Core.Partial.Defs
+public import Velvet.Core.DivM
 
 open Std.WP
 open Std.WP.Assertion
@@ -197,5 +198,43 @@ public noncomputable instance [Monad m] [Assertion Pred] [Assertion EPred] [WPMo
     rw [ExceptT.wp_apply_eq, ExceptT.csup_bot, WPPartial.wp_bot]
   le_divergence_post pre := by
     exact instWP.le_divergence_post pre
+
+public theorem DivM.wp_csup_lift {α : Type u} {c : DivM α → Prop} (hc : chain c) (hne : ∃ x, c x)
+    (Q : α → Prop) (E : Prop) :
+    (⨅ (x : {x : DivM α // c x}), (wp (Prog := DivM α) x.val Q E : Prop)) ⊑
+      (wp (Prog := DivM α) (CCPO.csup hc) Q E : Prop) := by
+  -- the supremum of a chain in the flat order is one of its elements
+  suffices h : ∃ y, c y ∧ CCPO.csup hc = y by
+    rcases h with ⟨y, hy, hcsup⟩
+    rw [hcsup]
+    exact iInf_le (fun (x : {x : DivM α // c x}) => (wp (Prog := DivM α) x.val Q E : Prop)) ⟨y, hy⟩
+  by_cases h : ∃ a, c (.ret a)
+  · rcases h with ⟨a, ha⟩
+    refine ⟨.ret a, ha, PartialOrder.rel_antisymm (csup_le hc fun y hy => ?_) (le_csup hc ha)⟩
+    cases hc y (.ret a) hy ha with
+    | inl h1 => exact h1
+    | inr h2 => cases h2 <;> exact PartialOrder.rel_refl
+  · rcases hne with ⟨y, hy⟩
+    have hdiv : ∀ z, c z → z = .div := fun
+      | .div, _ => rfl
+      | .ret a, hz => absurd ⟨a, hz⟩ h
+    refine ⟨y, hy, ?_⟩
+    rw [hdiv y hy]
+    exact PartialOrder.rel_antisymm
+      (csup_le hc fun z hz => by rw [hdiv z hz]; exact PartialOrder.rel_refl)
+      (by rw [← hdiv y hy]; exact le_csup hc hy)
+
+@[simp, grind =]
+public theorem DivM.wp_bot {α : Type u} {Q : α → Prop} {E : Prop} :
+    wp (Prog := DivM α) (CCPO.csup (α := DivM α) (c := fun _ => False) emptyChain) Q E = E := by
+  have hcsup : CCPO.csup (α := DivM α) (c := fun _ => False) emptyChain = .div :=
+    PartialOrder.rel_antisymm (csup_le emptyChain fun _ hz => False.elim hz) FlatOrder.rel.bot
+  rw [hcsup, DivM.wp_div]
+
+public instance DivM.instWPPartial :
+    WPPartial DivM.{u} Prop Prop True (fun E => E) where
+  csup_lift hc hne Q E := DivM.wp_csup_lift hc hne Q E
+  wp_bot _ _ := DivM.wp_bot
+  le_divergence_post _ _ := trivial
 
 end WPPartial
