@@ -1,6 +1,7 @@
 module
 
 public import Std.WP
+public import Velvet.Core.WPMonadExact
 public import Init.Internal.Order.MonadTail
 
 open Std.WP Lean.Order
@@ -84,6 +85,15 @@ instance instWPMonad : WPMonad DivM.{u} Prop Prop where
     simp only [WP.wp, WP.trans, PredTrans.apply_mk]
     exact PartialOrder.rel_refl
   bind_le_wp_bind x _ _ _ := by
+    cases x <;>
+      simp only [WP.wp, WP.trans, PredTrans.apply_mk, bind_div, bind_ret] <;>
+      exact PartialOrder.rel_refl
+
+instance instWPMonadExact : WPMonadExact DivM.{u} Prop Prop where
+  wp_pure_le_pure _ _ _ := by
+    simp only [WP.wp, WP.trans, PredTrans.apply_mk]
+    exact PartialOrder.rel_refl
+  wp_bind_le_bind x _ _ _ := by
     cases x <;>
       simp only [WP.wp, WP.trans, PredTrans.apply_mk, bind_div, bind_ret] <;>
       exact PartialOrder.rel_refl
