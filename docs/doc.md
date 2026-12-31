@@ -279,7 +279,7 @@ shows it as `fun x => ⌜False⌝`. Two places need the `Unit` argument spelled 
 
 ## 4. Total vs. Partial Correctness
 
-- **Total mode (default)**: Velvet `while` loops require a natural-number `decreasing` measure. For an inferred Option-based monad, the default failure postcondition is `False`, so a proved contract excludes Option failure/divergence under its precondition.
+- **Total mode (default)**: Velvet `while` loops require a `decreasing` measure. Its type needs a `WellFoundedRelation`: `<` for `Nat`, lexicographic order for pairs such as `(phase, k)`. For an inferred Option-based monad, the default failure postcondition is `False`, so a proved contract excludes Option failure/divergence under its precondition.
 - **Partial mode**: `set_option velvet.semantics.termination "partial" in` allows `while` without a measure and changes the inferred Option failure postcondition to `True`. Normal returns must still satisfy `ensures`.
 
 `for` loops have no `decreasing` clause. For Option-based methods, explicitly

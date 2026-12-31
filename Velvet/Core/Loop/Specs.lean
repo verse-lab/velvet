@@ -54,7 +54,7 @@ open Std.WP.Assertion
 open Lean.Order
 open WPPartial
 
-universe u u₁ u₂ v w
+universe u u₁ u₂ v w uμ
 
 namespace Loop
 
@@ -109,42 +109,27 @@ public theorem forInLoop_partial
     exact WPMonad.bind_le_wp_bind (f () b) k post einv
   exact PartialOrder.rel_trans h1 (PartialOrder.rel_trans h2 h3)
 
-/-- Total-correctness rule for the least-fixed-point loop, justified by a
-strictly decreasing natural-number measure. -/
+/-- Total-correctness rule for the least-fixed-point loop: every iteration descends the
+well-founded relation `rel`. -/
 public theorem forInLoop_total
     {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
     [Monad m] [∀ α, CCPO (m α)] [MonoBind m]
     [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
     {β : Type u} (f : Unit → β → m (ForInStep β)) (init : β)
-    (inv : ForInStep β → Pred) (measure : β → Nat) (einv : EPred)
+    (inv : ForInStep β → Pred) (rel : β → β → Prop) (wf : WellFounded rel) (einv : EPred)
     (step : ∀ b,
       Triple (f () b) (inv (.yield b))
         (fun r => match r with
-          | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+          | .yield b' => inv (.yield b') ⊓ ⌜rel b' b⌝
           | .done b' => inv (.done b')) einv) :
     Triple (Loop.forIn.loop f init) (inv (.yield init))
       (fun b => inv (.done b)) einv := by
-  have measure_induction (C : β → Prop) (a : β)
-      (h : ∀ x, (∀ y, measure y < measure x → C y) → C x) : C a := by
-    have aux : ∀ n : Nat, ∀ x, measure x ≤ n → C x := by
-      intro n
-      induction n with
-      | zero =>
-        intro x hx
-        exact h x (fun y hy => by omega)
-      | succ n ih =>
-        intro x hx
-        by_cases hle : measure x ≤ n
-        · exact ih x hle
-        · exact h x (fun y hy => ih y (by omega))
-    exact aux (measure a) a (by omega)
-  apply measure_induction
-    (fun b => Triple (Loop.forIn.loop f b) (inv (.yield b))
-      (fun b => inv (.done b)) einv) init
+  refine wf.induction (C := fun b => Triple (Loop.forIn.loop f b) (inv (.yield b))
+    (fun b => inv (.done b)) einv) init ?_
   intro b ih
   rw [Loop.forIn.loop.eq_def]
   apply Triple.bind (mid := fun r => match r with
-    | .yield b' => inv (.yield b') ⊓ ⌜measure b' < measure b⌝
+    | .yield b' => inv (.yield b') ⊓ ⌜rel b' b⌝
     | .done b' => inv (.done b'))
   · exact step b
   · intro r
@@ -152,7 +137,7 @@ public theorem forInLoop_total
     | done b' => exact Triple.pure b' PartialOrder.rel_refl
     | yield b' =>
       apply Triple.intro
-      change inv (.yield b') ⊓ ⌜measure b' < measure b⌝ ⊑
+      change inv (.yield b') ⊓ ⌜rel b' b⌝ ⊑
         wp (Loop.forIn.loop f b') (fun b => inv (.done b)) einv
       rw [meet_comm]
       apply CompleteLattice.ofProp_meet_le
@@ -171,11 +156,24 @@ variable {β : Type u} {Pred : Type u₁} [Assertion Pred]
   | .done b' => exit b'
 
 /-- `stepPost` that also decreases the measure: `.yield i'` gives
-`⌜⟪termination : n - i' < n - i⟫⌝ ⊓ inv i'`. -/
+`⌜⟪termination : WellFoundedRelation.rel (n - i') (n - i)⟫⌝ ⊓ inv i'`. -/
 @[expose, reducible] public noncomputable def stepPostDecreasing (inv : β → Pred)
-    (measure : β → Named.Measure) (exit : β → Pred) (b : β) : ForInStep β → Pred :=
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ) (exit : β → Pred) (b : β) :
+    ForInStep β → Pred :=
   stepPost (fun b' => match measure b, measure b' with
-    | ⟨name, stx, current⟩, ⟨_, _, next⟩ => ⌜Named.mk name stx (next < current)⌝ ⊓ inv b') exit
+    | ⟨name, stx, current⟩, ⟨_, _, next⟩ =>
+      ⌜Named.mk name stx (WellFoundedRelation.rel next current)⌝ ⊓ inv b') exit
+
+/-- A `Nat` measure decreases along `<`. -/
+@[vcgen_simp] public theorem wfRel_nat (a b : Nat) : WellFoundedRelation.rel a b = (a < b) :=
+  rfl
+
+/-- A pair measure decreases lexicographically. -/
+@[vcgen_simp] public theorem wfRel_prod {α : Type u} {α' : Type u₁}
+    [WellFoundedRelation α] [WellFoundedRelation α'] (a b : α) (a' b' : α') :
+    WellFoundedRelation.rel (a, a') (b, b') =
+      (WellFoundedRelation.rel a b ∨ a = b ∧ WellFoundedRelation.rel a' b') :=
+  propext Prod.lex_def
 
 /-- `noReturn inv (none, s)` is `inv s`, and `noReturn inv (some r, s)` is `⊥`. -/
 @[expose, reducible] public noncomputable def noReturn {γ τ : Type u} (inv : τ → Pred) :
@@ -281,7 +279,7 @@ public theorem whileLoopTotal_core
     [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
     [Assertion EPred] [WPMonad m Pred EPred]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
-    (inv exit : β → Pred) (measure : β → Named.Measure)
+    (inv exit : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure exit b) einv) :
     Triple (forIn Lean.Loop.mk init f) (inv init) exit einv := by
@@ -289,7 +287,8 @@ public theorem whileLoopTotal_core
       (fun r => match r with
         | .yield b' =>
             match measure b, measure b' with
-            | ⟨name, stx, current⟩, ⟨_, _, next⟩ => ⌜Named.mk name stx (next < current)⌝ ⊓ inv b'
+            | ⟨name, stx, current⟩, ⟨_, _, next⟩ =>
+              ⌜Named.mk name stx (WellFoundedRelation.rel next current)⌝ ⊓ inv b'
         | .done b' => exit b') einv :=
     fun b => triple_post_le (step b) fun r => by cases r <;> exact PartialOrder.rel_refl
   let inv' : WhileInvariant β Pred := WhileInvariant.mk fun
@@ -309,9 +308,8 @@ public theorem whileLoopTotal_core
     apply CompleteLattice.ofProp_meet_le
     intro h
     subst mb
-    have natRel (a b : Nat) : WellFoundedRelation.rel a b = (a < b) := rfl
     simpa [Named.mk_eq, loopMeasure, inv', WhileInvariant.mk_apply,
-      Variant.evalsBelow_ofMeasure, natRel] using (step₀ b).le_wp
+      Variant.evalsBelow_ofMeasure] using (step₀ b).le_wp
   exact Spec.forIn_loop (l := Lean.Loop.mk) (init := init) loopMeasure inv' einv step'
 
 /-- The spec for `Gadget.whileLoopPartial` without `done_with`: every exit goes straight to the code
@@ -392,7 +390,7 @@ public theorem Spec.whileLoopTotal
     [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
     [Assertion EPred] [WPMonad m Pred EPred]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred} {Q : β → Pred}
-    (inv : β → Pred) (measure : β → Named.Measure)
+    (inv : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure Q b) einv) :
     Triple (Gadget.whileLoopTotal init f inv none (Ghost.mk measure)) (inv init) Q einv :=
@@ -407,7 +405,7 @@ public theorem Spec.whileLoopTotalAndDone
     [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
     [Assertion EPred] [WPMonad m Pred EPred]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
-    (inv done : β → Pred) (measure : β → Named.Measure)
+    (inv done : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure done b) einv) :
     Triple (Gadget.whileLoopTotal init f inv (some done) (Ghost.mk measure)) (inv init)
@@ -424,7 +422,7 @@ public theorem Spec.whileLoopTotalAndDoneReturning
     [Assertion EPred] [WPMonad m Pred EPred]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
-    (inv done : τ → Pred) (measure : τ → Named.Measure)
+    (inv done : τ → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
@@ -444,7 +442,7 @@ public theorem Spec.whileLoopTotalReturning
     [Assertion EPred] [WPMonad m Pred EPred]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
-    (inv : τ → Pred) (measure : τ → Named.Measure)
+    (inv : τ → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :

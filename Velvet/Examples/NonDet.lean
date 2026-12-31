@@ -627,6 +627,32 @@ do
 prove_correct retryCount by
   velvet_vcgen [retryCount] with finish
 
+/-- Pick any number, then count it down. No `Nat` bounds the iterations before the pick, so the
+measure is a lexicographic pair (verse-lab/velvet#35). -/
+method pickThenCount returns (res : Nat) in DemonicT Option
+  signals False
+  ensures res = 0
+do
+  let mut started := false
+  let mut k : Nat := 0
+  while running : ¬(started ∧ k = 0)
+    invariant trivial : True
+    decreasing by_phase : (if started then 0 else 1, k)
+    done_with h_done : started ∧ k = 0
+  do
+    if ¬started then
+      let (j : Nat) :| True
+      k := j
+      started := true
+    else
+      k := k - 1
+  return k
+
+prove_correct pickThenCount by
+  velvet_vcgen [pickThenCount]
+  case signals1 => simp_all
+  all_goals grind
+
 set_option velvet.semantics.termination "partial" in
 /-- Poll a service until it reports ready, which may never happen. -/
 method pollUntilReady returns (polls : Nat) in DemonicT Option

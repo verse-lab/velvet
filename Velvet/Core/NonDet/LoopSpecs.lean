@@ -13,7 +13,7 @@ The specifications `velvet_vcgen` applies to Velvet's `while` gadgets in `NonDet
 
 open Std.WP Lean.Order Loop Loop.Gadget WPPartial
 
-universe u v w z
+universe u v w z uμ
 
 @[expose] public section
 
@@ -84,7 +84,8 @@ after the loop. -/
 @[spec 1250]
 public theorem Spec.whileLoopTotal
     {β : Type u} {init : β} {f : Unit → β → NonDetT mode m (ForInStep β)} {einv : EPred}
-    {Q : β → Pred} (inv : β → Pred) (measure : β → Named.Measure)
+    {Q : β → Pred} (inv : β → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure Q b) einv) :
     Triple (Gadget.whileLoopTotal init f inv none (Ghost.mk measure)) (inv init) Q einv :=
@@ -96,7 +97,7 @@ code after the loop starts from. -/
 @[spec 1250]
 public theorem Spec.whileLoopTotalAndDone
     {β : Type u} {init : β} {f : Unit → β → NonDetT mode m (ForInStep β)} {einv : EPred}
-    (inv done : β → Pred) (measure : β → Named.Measure)
+    (inv done : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure done b) einv) :
     Triple (Gadget.whileLoopTotal init f inv (some done) (Ghost.mk measure)) (inv init)
@@ -110,7 +111,8 @@ code after the loop, and every other exit establishes `done`. -/
 public theorem Spec.whileLoopTotalAndDoneReturning
     {γ τ : Type u} {init : Option γ × τ}
     {f : Unit → Option γ × τ → NonDetT mode m (ForInStep (Option γ × τ))} {einv : EPred}
-    {Q : Option γ × τ → Pred} (inv done : τ → Pred) (measure : τ → Named.Measure)
+    {Q : Option γ × τ → Pred} (inv done : τ → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
@@ -125,7 +127,8 @@ the code after the loop. -/
 public theorem Spec.whileLoopTotalReturning
     {γ τ : Type u} {init : Option γ × τ}
     {f : Unit → Option γ × τ → NonDetT mode m (ForInStep (Option γ × τ))} {einv : EPred}
-    {Q : Option γ × τ → Pred} (inv : τ → Pred) (measure : τ → Named.Measure)
+    {Q : Option γ × τ → Pred} (inv : τ → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :

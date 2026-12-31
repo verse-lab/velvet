@@ -14,7 +14,7 @@ route to `iter`, so each spec is a wrapper around one of two core lemmas about `
 
 open Std.WP Lean.Order WPPartial Loop Loop.Gadget
 
-universe u v z
+universe u v z uμ
 
 namespace FreerMonad
 
@@ -49,7 +49,7 @@ theorem whileLoopPartial_core
 `measure`, and every exit establishes `exit`. -/
 theorem whileLoopTotal_core
     {β : Type u} {init : β} {f : Unit → β → FreerMonad e (ForInStep β)} {einv : EPred}
-    (inv exit : β → Pred) (measure : β → Named.Measure)
+    (inv exit : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple m (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure exit b) einv) :
     Triple m (forIn Lean.Loop.mk init f) (inv init) exit einv := by
@@ -60,7 +60,8 @@ theorem whileLoopTotal_core
   simp only [FreerMonad.wp]
   apply le_join_of_le_right
   apply le_iSup_of_le (fun | .yield b => inv b | .done b => exit b)
-  apply le_iSup_of_le (fun b => (measure b).value)
+  apply le_iSup_of_le ⟨InvImage WellFoundedRelation.rel (fun b => (measure b).value),
+    InvImage.wf _ WellFoundedRelation.wf⟩
   refine le_meet _ _ _ (le_meet _ _ _ ?_ PartialOrder.rel_refl)
     (CompleteLattice.le_ofProp _ _ fun _ => PartialOrder.rel_refl)
   refine CompleteLattice.le_ofProp _ _ fun b => PartialOrder.rel_trans (step b).le_wp ?_
@@ -75,7 +76,7 @@ theorem whileLoopTotal_core
     | mk name stx current =>
       cases hb' : measure b' with
       | mk name' stx' next =>
-        simp only [stepPostDecreasing, stepPost, hb, hb', Named.mk_eq]
+        simp only [stepPostDecreasing, stepPost, InvImage, hb, hb', Named.mk_eq]
         exact le_meet _ _ _ (meet_le_right _ _) (meet_le_left _ _)
 
 /-- A partial-correctness `while` loop without `done_with`. -/
@@ -128,7 +129,8 @@ theorem Spec.whileLoopPartialReturning
 /-- A total-correctness `while` loop without `done_with`. -/
 theorem Spec.whileLoopTotal
     {β : Type u} {init : β} {f : Unit → β → FreerMonad e (ForInStep β)} {einv : EPred}
-    {Q : β → Pred} (inv : β → Pred) (measure : β → Named.Measure)
+    {Q : β → Pred} (inv : β → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple m (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure Q b) einv) :
     Triple m (Gadget.whileLoopTotal init f inv none (Ghost.mk measure)) (inv init) Q einv :=
@@ -137,7 +139,7 @@ theorem Spec.whileLoopTotal
 /-- A total-correctness `while` loop with `done_with`. -/
 theorem Spec.whileLoopTotalAndDone
     {β : Type u} {init : β} {f : Unit → β → FreerMonad e (ForInStep β)} {einv : EPred}
-    (inv done : β → Pred) (measure : β → Named.Measure)
+    (inv done : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
       Triple m (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure done b) einv) :
     Triple m (Gadget.whileLoopTotal init f inv (some done) (Ghost.mk measure)) (inv init)
@@ -148,7 +150,8 @@ theorem Spec.whileLoopTotalAndDone
 theorem Spec.whileLoopTotalAndDoneReturning
     {γ τ : Type u} {init : Option γ × τ}
     {f : Unit → Option γ × τ → FreerMonad e (ForInStep (Option γ × τ))} {einv : EPred}
-    {Q : Option γ × τ → Pred} (inv done : τ → Pred) (measure : τ → Named.Measure)
+    {Q : Option γ × τ → Pred} (inv done : τ → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple m (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
@@ -164,7 +167,8 @@ theorem Spec.whileLoopTotalAndDoneReturning
 theorem Spec.whileLoopTotalReturning
     {γ τ : Type u} {init : Option γ × τ}
     {f : Unit → Option γ × τ → FreerMonad e (ForInStep (Option γ × τ))} {einv : EPred}
-    {Q : Option γ × τ → Pred} (inv : τ → Pred) (measure : τ → Named.Measure)
+    {Q : Option γ × τ → Pred} (inv : τ → Pred)
+    {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple m (f () (none, s)) (binderNameHint s inv <| inv s)
         (stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :

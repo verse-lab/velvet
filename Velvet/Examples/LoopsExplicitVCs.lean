@@ -245,3 +245,20 @@ theorem partialTick_explicit : partialTick.spec_triple := by
       0 ≤ i
     grind
 
+theorem lexCountdown_explicit : lexCountdown.spec_triple := by
+  unfold lexCountdown.spec_triple
+  velvet_vcgen [lexCountdown]
+  case termination =>
+    rename_i j₀
+    show
+      i < i ∨ j < j₀
+    grind
+  case termination =>
+    rename_i n i₀
+    show
+      i < i₀ ∨ i = i₀ ∧ n < j
+    grind
+  case ensures1 =>
+    show
+      i + j = 0
+    grind

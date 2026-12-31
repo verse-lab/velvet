@@ -68,11 +68,11 @@ public def mk {α : Sort u} (_name : Name) (_stx : Option Syntax) (value : α) :
 public theorem mk_eq {α : Sort u} (name : Name) (stx : Option Syntax) (value : α) :
     mk name stx value = value := rfl
 
-/-- A named `decreasing` measure. -/
-public structure Measure where
+/-- A named `decreasing` measure. Its values descend along `WellFoundedRelation γ`. -/
+public structure Measure (γ : Type u) where
   name : Name
   stx : Option Syntax
-  value : Nat
+  value : γ
 
 /-- How `Named.mk` prints. -/
 syntax:max "⟪" ident " : " term "⟫" : term
