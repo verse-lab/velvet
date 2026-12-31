@@ -1,6 +1,12 @@
 module
 
 public import Velvet.Core.Loop.Gadgets
+public import Velvet.Core.Loop.Classes
+public import Velvet.Core.Specs
+public import Velvet.Core.Partial
+public import Std.WP.Gadget.ForIn
+public import Std.WP.Triple.SpecLemmas
+public import Std.Internal.ForIn
 
 /-!
 # Loop specifications
@@ -18,12 +24,12 @@ the loop, which returns the value.
 - A spec without `done_with` ends in a postcondition `Q` that `vcgen` fills in with what the code
   after the loop needs, as for `Spec.pure`. Its exits go to `Q`, so the code after the loop is
   verified once per exit.
-- Each kind of loop has one core rule over `forIn` (`whileLoopPartial_core`,
+- Each kind of loop has one core rule over `forIn` (`LoopPartial.partial_inv`,
   `whileLoopTotal_core`, `Spec.forIn'_list_state_inv`, `Spec.forIn'_list_inv_done`). Each `@[spec]`
   theorem instantiates one for its gadget: it picks where exits go (`Q`, `done`, or `onExit Q
   done`) and, for a body that can `return`, the invariant `noReturn inv`.
-- What one iteration establishes is written with the reducible definitions below (`stepPost`,
-  `stepPostDecreasing`, `noReturn`, `onExit`), not with inline `match`es: each inline `match`
+- What one iteration establishes is written with the reducible definitions below (`ForInStep.elim`,
+  `decreasingPost`, `noReturn`, `onExit`), not with inline `match`es: each inline `match`
   compiles to its own matcher, and `vcgen` cannot unify the matchers of different theorems. Sym
   unfolds reducible definitions when it loads a spec, and `vcgen` reduces the `match` once the
   body's `ForInStep` is known, so the VCs state `inv i'` or `Q i` directly.
@@ -52,7 +58,6 @@ open Std.Internal
 open Std.WP
 open Std.WP.Assertion
 open Lean.Order
-open WPPartial
 
 universe u u₁ u₂ v w uμ
 
@@ -60,109 +65,19 @@ namespace Loop
 
 open Gadget
 
-/-! ## Fixed-point loop rules -/
-
-/-- Generic partial-correctness rule for `forIn.loop` over any monad satisfying `WPPartial`. -/
-public theorem forInLoop_partial
-    {Pred : Type u₁} {EPred : Type u₂} {div_post : EPred} {div_pre : EPred → Pred}
-    {β : Type u} {m : Type u → Type v}
-    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
-    (f : Unit → β → m (ForInStep β)) (init : β)
-    (inv : β ⊕ β → Pred) (einv : EPred)
-    (hdiv : ∀ b, inv (.inl b) ⊑ div_pre einv)
-    (step : ∀ b, Triple (f () b) (inv (.inl b))
-      (fun r => match r with
-        | .yield b' => inv (.inl b')
-        | .done b' => inv (.inr b')) einv) :
-    Triple (forIn.loop f init) (inv (.inl init))
-      (fun b => inv (.inr b)) einv := by
-  let post : β → Pred := fun b => inv (.inr b)
-  let motive : (β → m β) → Prop := fun loop => ∀ init, inv (.inl init) ⊑ wp (loop init) post einv
-  have hadm : admissible motive := by
-    dsimp [motive]
-    apply admissible_pi_apply (P := fun init (x : m β) => inv (.inl init) ⊑ wp x post einv)
-    intro init
-    exact admissible_triple_wp (inv (.inl init)) post einv (hdiv init)
-  refine ⟨forIn.loop.fixpoint_induct (f := f) (motive := motive) hadm ?_ init⟩
-  intro loop ih b
-  have h1 := (step b).le_wp
-  let k : ForInStep β → m β := fun r => match r with
-    | .done val => pure val
-    | .yield val => loop val
-  have hk : (fun r => match r with
-      | .yield b' => inv (.inl b')
-      | .done b' => inv (.inr b')) ⊑ (fun r => wp (k r) post einv) := by
-    intro r
-    cases r with
-    | done val =>
-      dsimp [k]
-      exact WPMonad.pure_le_wp_pure val post einv
-    | yield val =>
-      dsimp [k]
-      exact ih val
-  have h2 : wp (f () b) (fun r => match r with
-      | .yield b' => inv (.inl b')
-      | .done b' => inv (.inr b')) einv ⊑ wp (f () b) (fun r => wp (k r) post einv) einv := by
-    exact WP.wp_monotone_post hk
-  have h3 : wp (f () b) (fun r => wp (k r) post einv) einv ⊑ wp (f () b >>= k) post einv := by
-    exact WPMonad.bind_le_wp_bind (f () b) k post einv
-  exact PartialOrder.rel_trans h1 (PartialOrder.rel_trans h2 h3)
-
-/-- Total-correctness rule for the least-fixed-point loop: every iteration descends the
-well-founded relation `rel`. -/
-public theorem forInLoop_total
-    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
-    [Monad m] [∀ α, CCPO (m α)] [MonoBind m]
-    [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
-    {β : Type u} (f : Unit → β → m (ForInStep β)) (init : β)
-    (inv : ForInStep β → Pred) (rel : β → β → Prop) (wf : WellFounded rel) (einv : EPred)
-    (step : ∀ b,
-      Triple (f () b) (inv (.yield b))
-        (fun r => match r with
-          | .yield b' => inv (.yield b') ⊓ ⌜rel b' b⌝
-          | .done b' => inv (.done b')) einv) :
-    Triple (Loop.forIn.loop f init) (inv (.yield init))
-      (fun b => inv (.done b)) einv := by
-  refine wf.induction (C := fun b => Triple (Loop.forIn.loop f b) (inv (.yield b))
-    (fun b => inv (.done b)) einv) init ?_
-  intro b ih
-  rw [Loop.forIn.loop.eq_def]
-  apply Triple.bind (mid := fun r => match r with
-    | .yield b' => inv (.yield b') ⊓ ⌜rel b' b⌝
-    | .done b' => inv (.done b'))
-  · exact step b
-  · intro r
-    cases r with
-    | done b' => exact Triple.pure b' PartialOrder.rel_refl
-    | yield b' =>
-      apply Triple.intro
-      change inv (.yield b') ⊓ ⌜rel b' b⌝ ⊑
-        wp (Loop.forIn.loop f b') (fun b => inv (.done b)) einv
-      rw [meet_comm]
-      apply CompleteLattice.ofProp_meet_le
-      intro hlt
-      exact (ih b' hlt).le_wp
-
-
 /-! ## What one iteration establishes -/
 
-section StepPost
+section Post
 variable {β : Type u} {Pred : Type u₁} [Assertion Pred]
 
-/-- `stepPost inv Q (.yield i')` is `inv i'`, and `stepPost inv Q (.done i)` is `Q i`. -/
-@[expose, reducible] public def stepPost (next exit : β → Pred) : ForInStep β → Pred
-  | .yield b' => next b'
-  | .done b' => exit b'
-
-/-- `stepPost` that also decreases the measure: `.yield i'` gives
+/-- `ForInStep.elim` that also decreases the measure: `.yield i'` gives
 `⌜⟪termination : WellFoundedRelation.rel (n - i') (n - i)⟫⌝ ⊓ inv i'`. -/
-@[expose, reducible] public noncomputable def stepPostDecreasing (inv : β → Pred)
+@[expose, reducible] public noncomputable def decreasingPost (inv : β → Pred)
     {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ) (exit : β → Pred) (b : β) :
     ForInStep β → Pred :=
-  stepPost (fun b' => match measure b, measure b' with
+  ForInStep.elim exit (fun b' => match measure b, measure b' with
     | ⟨name, stx, current⟩, ⟨_, _, next⟩ =>
-      ⌜Named.mk name stx (WellFoundedRelation.rel next current)⌝ ⊓ inv b') exit
+      ⌜Named.mk name stx (WellFoundedRelation.rel next current)⌝ ⊓ inv b')
 
 /-- A `Nat` measure decreases along `<`. -/
 @[vcgen_simp] public theorem wfRel_nat (a b : Nat) : WellFoundedRelation.rel a b = (a < b) :=
@@ -187,7 +102,7 @@ variable {β : Type u} {Pred : Type u₁} [Assertion Pred]
   | (some r, s) => Q (some r, s)
   | (none, s) => done s
 
-end StepPost
+end Post
 
 /-! ## Postconditions -/
 
@@ -252,147 +167,107 @@ public theorem himp_of_true_le {Pred : Type u₁} [Assertion Pred]
   rw [top_meet] at h_meet
   exact h_meet
 
-/-! ## `while` loops -/
-
-/-- Partial-correctness rule for a `while` loop: every iteration re-establishes `inv`, and every
-exit establishes `exit`. -/
-public theorem whileLoopPartial_core
-    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
-    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
-    {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
-    (inv exit : β → Pred)
-    (hdiv : ∀ b, inv b ⊑ div_pre einv)
-    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (stepPost inv exit) einv) :
-    Triple (forIn PartialLoop.mk init f) (inv init) exit einv := by
-  let inv' : β ⊕ β → Pred := fun
-    | .inl b => inv b
-    | .inr b => exit b
-  exact forInLoop_partial f init inv' einv hdiv fun b =>
-    triple_post_le (step b) fun r => by cases r <;> exact PartialOrder.rel_refl
-
 /-- Total-correctness rule for a `while` loop: every iteration re-establishes `inv` and decreases
 `measure`, and every exit establishes `exit`. -/
 public theorem whileLoopTotal_core
-    {m : Type u → Type v} {Pred EPred : Type u}
-    [Monad m] [Lean.Order.MonadTail m]
-    [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m Lean.Loop Unit] [LoopFold m Lean.Loop]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
     (inv exit : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
-      Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure exit b) einv) :
-    Triple (forIn Lean.Loop.mk init f) (inv init) exit einv := by
-  have step₀ : ∀ b, Triple (f () b) (inv b)
-      (fun r => match r with
-        | .yield b' =>
-            match measure b, measure b' with
-            | ⟨name, stx, current⟩, ⟨_, _, next⟩ =>
-              ⌜Named.mk name stx (WellFoundedRelation.rel next current)⌝ ⊓ inv b'
-        | .done b' => exit b') einv :=
-    fun b => triple_post_le (step b) fun r => by cases r <;> exact PartialOrder.rel_refl
-  let inv' : WhileInvariant β Pred := WhileInvariant.mk fun
-    | false, b => inv b
-    | true, b => exit b
-  let loopMeasure := Variant.ofMeasure (Pred := Pred)
-    (fun b => (measure b).value)
-  have step' : ∀ b (mb : loopMeasure.γ),
-      Triple (f () b)
-        (loopMeasure.EvalsTo b mb ⊓ inv' false b)
-        (fun r => match r with
-          | .yield b' => loopMeasure.EvalsBelow b' mb ⊓ inv' false b'
-          | .done b' => inv' true b')
-        einv := by
-    intro b mb
-    apply Triple.intro
-    apply CompleteLattice.ofProp_meet_le
-    intro h
-    subst mb
-    simpa [Named.mk_eq, loopMeasure, inv', WhileInvariant.mk_apply,
-      Variant.evalsBelow_ofMeasure] using (step₀ b).le_wp
-  exact Spec.forIn_loop (l := Lean.Loop.mk) (init := init) loopMeasure inv' einv step'
+      Triple (f () b) (binderNameHint b inv <| inv b) (decreasingPost inv measure exit b) einv) :
+    Triple (forIn Lean.Loop.mk init f) (inv init) exit einv :=
+  ⟨LoopFold.total_inv inv exit (InvImage WellFoundedRelation.rel fun b => (measure b).value)
+      (InvImage.wf _ WellFoundedRelation.wf) fun b =>
+    PartialOrder.rel_trans (step b).le_wp <| WP.wp_monotone_post fun r => by
+      cases r with
+      | done b' => exact PartialOrder.rel_refl
+      | yield b' =>
+        show decreasingPost inv measure exit b (.yield b') ⊑ _
+        cases hb : measure b with
+        | mk name stx current =>
+          cases hb' : measure b' with
+          | mk name' stx' next =>
+            simp only [decreasingPost, ForInStep.elim, InvImage, hb, hb', Named.mk_eq]
+            exact le_meet _ _ _ (meet_le_right _ _) (meet_le_left _ _)⟩
 
 /-- The spec for `Gadget.whileLoopPartial` without `done_with`: every exit goes straight to the code
 after the loop. -/
 @[spec 1200]
 public theorem Spec.whileLoopPartial
-    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
-    [Monad m] [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂} {divergencePre : EPred → Pred}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m PartialLoop Unit] [LoopPartial m PartialLoop divergencePre]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred} {Q : β → Pred}
     (inv : β → Pred)
-    (hdiv : ∀ b, inv b ⊑ div_pre einv)
-    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (stepPost inv Q) einv) :
+    (hdiv : ∀ b, inv b ⊑ divergencePre einv)
+    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (ForInStep.elim Q inv) einv) :
     Triple (Gadget.whileLoopPartial init f inv none) (inv init) Q einv :=
-  whileLoopPartial_core inv Q hdiv step
+  ⟨LoopPartial.partial_inv inv Q hdiv fun b => (step b).le_wp⟩
 
 /-- The spec for `Gadget.whileLoopPartial` with `done_with`: every exit establishes `done`, which the
 code after the loop starts from. -/
 @[spec 1200]
 public theorem Spec.whileLoopPartialAndDone
-    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
-    [Monad m] [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂} {divergencePre : EPred → Pred}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m PartialLoop Unit] [LoopPartial m PartialLoop divergencePre]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
     (inv done : β → Pred)
-    (hdiv : ∀ b, inv b ⊑ div_pre einv)
-    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (stepPost inv done) einv) :
+    (hdiv : ∀ b, inv b ⊑ divergencePre einv)
+    (step : ∀ b, Triple (f () b) (binderNameHint b inv <| inv b) (ForInStep.elim done inv) einv) :
     Triple (Gadget.whileLoopPartial init f inv (some done)) (inv init)
       (fun b => binderNameHint b done <| done b) einv :=
-  whileLoopPartial_core inv done hdiv step
+  ⟨LoopPartial.partial_inv inv done hdiv fun b => (step b).le_wp⟩
 
 /-- The spec for `Gadget.whileLoopPartialReturning` with `done_with`: a `return` goes straight to the
 code after the loop, and every other exit establishes `done`. -/
 @[spec 1200]
 public theorem Spec.whileLoopPartialAndDoneReturning
-    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
-    [Monad m] [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂} {divergencePre : EPred → Pred}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m PartialLoop Unit] [LoopPartial m PartialLoop divergencePre]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
     (inv done : τ → Pred)
-    (hdiv : ∀ s, inv s ⊑ div_pre einv)
+    (hdiv : ∀ s, inv s ⊑ divergencePre einv)
     (step : ∀ s, Triple (f () (none, s)) (binderNameHint s inv <| inv s)
-      (stepPost (noReturn inv) (onExit Q done)) einv)
+      (ForInStep.elim (onExit Q done) (noReturn inv)) einv)
     (hD : ∀ s, binderNameHint s done (done s) ⊑ Q (none, s)) :
     Triple (Gadget.whileLoopPartialReturning init f inv (some done)) (noReturn inv init) Q einv :=
-  triple_onExit (whileLoopPartial_core (noReturn inv) _ (noReturn_le hdiv)
-    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => stepPost (noReturn inv) (onExit Q done))
-      step)) hD
+  triple_onExit ⟨LoopPartial.partial_inv (noReturn inv) _ (noReturn_le hdiv) fun b =>
+    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => ForInStep.elim (onExit Q done) (noReturn inv))
+      step b).le_wp⟩ hD
 
 /-- The spec for `Gadget.whileLoopPartialReturning` without `done_with`: every exit goes straight to
 the code after the loop. -/
 @[spec 1200]
 public theorem Spec.whileLoopPartialReturning
-    {m : Type u → Type v} {Pred EPred : Type u} {div_post : EPred} {div_pre : EPred → Pred}
-    [Monad m] [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
-    [∀ α, CCPO (m α)] [MonoBind m] [WPPartial m Pred EPred div_post div_pre]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂} {divergencePre : EPred → Pred}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m PartialLoop Unit] [LoopPartial m PartialLoop divergencePre]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
     (inv : τ → Pred)
-    (hdiv : ∀ s, inv s ⊑ div_pre einv)
+    (hdiv : ∀ s, inv s ⊑ divergencePre einv)
     (step : ∀ s, Triple (f () (none, s)) (binderNameHint s inv <| inv s)
-      (stepPost (noReturn inv) Q) einv) :
+      (ForInStep.elim Q (noReturn inv)) einv) :
     Triple (Gadget.whileLoopPartialReturning init f inv none) (noReturn inv init) Q einv :=
-  whileLoopPartial_core (noReturn inv) Q (noReturn_le hdiv)
-    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => stepPost (noReturn inv) Q) step)
+  ⟨LoopPartial.partial_inv (noReturn inv) Q (noReturn_le hdiv) fun b =>
+    (noReturn_step (inv := inv) (x := f ()) (post := fun _ => ForInStep.elim Q (noReturn inv)) step b).le_wp⟩
 
 /-- The spec for `Gadget.whileLoopTotal` without `done_with`: every exit goes straight to the code
 after the loop. -/
 @[spec 1200]
 public theorem Spec.whileLoopTotal
-    {m : Type u → Type v} {Pred EPred : Type u}
-    [Monad m] [Lean.Order.MonadTail m]
-    [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m Lean.Loop Unit] [LoopFold m Lean.Loop]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred} {Q : β → Pred}
     (inv : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
-      Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure Q b) einv) :
+      Triple (f () b) (binderNameHint b inv <| inv b) (decreasingPost inv measure Q b) einv) :
     Triple (Gadget.whileLoopTotal init f inv none (Ghost.mk measure)) (inv init) Q einv :=
   whileLoopTotal_core inv Q measure step
 
@@ -400,14 +275,13 @@ public theorem Spec.whileLoopTotal
 code after the loop starts from. -/
 @[spec 1200]
 public theorem Spec.whileLoopTotalAndDone
-    {m : Type u → Type v} {Pred EPred : Type u}
-    [Monad m] [Lean.Order.MonadTail m]
-    [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m Lean.Loop Unit] [LoopFold m Lean.Loop]
     {β : Type u} {init : β} {f : Unit → β → m (ForInStep β)} {einv : EPred}
     (inv done : β → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : β → Named.Measure μ)
     (step : ∀ b,
-      Triple (f () b) (binderNameHint b inv <| inv b) (stepPostDecreasing inv measure done b) einv) :
+      Triple (f () b) (binderNameHint b inv <| inv b) (decreasingPost inv measure done b) einv) :
     Triple (Gadget.whileLoopTotal init f inv (some done) (Ghost.mk measure)) (inv init)
       (fun b => binderNameHint b done <| done b) einv :=
   whileLoopTotal_core inv done measure step
@@ -416,40 +290,38 @@ public theorem Spec.whileLoopTotalAndDone
 code after the loop, and every other exit establishes `done`. -/
 @[spec 1200]
 public theorem Spec.whileLoopTotalAndDoneReturning
-    {m : Type u → Type v} {Pred EPred : Type u}
-    [Monad m] [Lean.Order.MonadTail m]
-    [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m Lean.Loop Unit] [LoopFold m Lean.Loop]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
     (inv done : τ → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
-        (stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
+        (decreasingPost (noReturn inv) (fun b => measure b.2) (onExit Q done) (none, s)) einv)
     (hD : ∀ s, binderNameHint s done (done s) ⊑ Q (none, s)) :
     Triple (Gadget.whileLoopTotalReturning init f inv (some done) (Ghost.mk measure)) (noReturn inv init) Q einv :=
   triple_onExit (whileLoopTotal_core (noReturn inv) _ (fun b => measure b.2)
     (noReturn_step (inv := inv) (x := f ())
-      (post := fun b => stepPostDecreasing (noReturn inv) (fun b => measure b.2) (onExit Q done) b) step)) hD
+      (post := fun b => decreasingPost (noReturn inv) (fun b => measure b.2) (onExit Q done) b) step)) hD
 
 /-- The spec for `Gadget.whileLoopTotalReturning` without `done_with`: every exit goes straight to
 the code after the loop. -/
 @[spec 1200]
 public theorem Spec.whileLoopTotalReturning
-    {m : Type u → Type v} {Pred EPred : Type u}
-    [Monad m] [Lean.Order.MonadTail m]
-    [Assertion Pred] [∀ P : Pred, Lean.Order.PreservesSup (Lean.Order.meet P)]
-    [Assertion EPred] [WPMonad m Pred EPred]
+    {m : Type u → Type v} {Pred : Type u₁} {EPred : Type u₂}
+    [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
+    [ForIn m Lean.Loop Unit] [LoopFold m Lean.Loop]
     {γ τ : Type u} {init : Option γ × τ} {f : Unit → Option γ × τ → m (ForInStep (Option γ × τ))}
     {einv : EPred} {Q : Option γ × τ → Pred}
     (inv : τ → Pred) {μ : Type uμ} [WellFoundedRelation μ] (measure : τ → Named.Measure μ)
     (step : ∀ s,
       Triple (f () (none, s)) (binderNameHint s inv <| inv s)
-        (stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :
+        (decreasingPost (noReturn inv) (fun b => measure b.2) Q (none, s)) einv) :
     Triple (Gadget.whileLoopTotalReturning init f inv none (Ghost.mk measure)) (noReturn inv init) Q einv :=
   whileLoopTotal_core (noReturn inv) Q (fun b => measure b.2)
     (noReturn_step (inv := inv) (x := f ())
-      (post := fun b => stepPostDecreasing (noReturn inv) (fun b => measure b.2) Q b) step)
+      (post := fun b => decreasingPost (noReturn inv) (fun b => measure b.2) Q b) step)
 
 /-! ## `for` loops with a state invariant -/
 
@@ -464,7 +336,7 @@ public theorem Spec.forIn'_list_state_inv
     {epost : EPred}
     (step : ∀ cur (h : cur ∈ xs) b,
       Triple (f cur h b) (binderNameHint cur f <| binderNameHint b inv <| inv b)
-        (stepPost inv exit) epost)
+        (ForInStep.elim exit inv) epost)
     (hEnd : ∀ b, inv b ⊑ exit b) :
     Triple (forIn' xs init f) (inv init) exit epost := by
   let inv' : Invariant α β Pred := fun _ suff b =>
@@ -499,7 +371,7 @@ public theorem Spec.forLoopWithInvariant
     (step : ∀ cur (h : Named.mk `h_mem none (cur ∈ ForIn.toList xs)) b,
       Triple (f cur ((LawfulMemForInId.mem_toList_iff).mp h) b)
         (binderNameHint cur f <| binderNameHint b inv <| inv b)
-        (stepPost inv Q) epost)
+        (ForInStep.elim Q inv) epost)
     (hEnd : ∀ b, binderNameHint b inv (inv b) ⊑ Q b) :
     Triple (forLoopWithInvariant xs init f inv) (inv init) Q epost := by
   unfold Gadget.forLoopWithInvariant
@@ -522,12 +394,12 @@ public theorem Spec.forLoopWithInvariantReturning
     (step : ∀ cur (h : Named.mk `h_mem none (cur ∈ ForIn.toList xs)) s,
       Triple (f cur ((LawfulMemForInId.mem_toList_iff).mp h) (none, s))
         (binderNameHint cur f <| binderNameHint s inv <| inv s)
-        (stepPost (noReturn inv) Q) epost)
+        (ForInStep.elim Q (noReturn inv)) epost)
     (hEnd : ∀ s, binderNameHint s inv (inv s) ⊑ Q (none, s)) :
     Triple (forLoopWithInvariantReturning xs init f inv) (noReturn inv init) Q epost := by
   have h := Spec.forLoopWithInvariant (xs := xs) (init := init) (f := f) (noReturn inv)
     (fun cur hc => noReturn_step (inv := inv) (x := fun b => f cur ((LawfulMemForInId.mem_toList_iff).mp hc) b)
-      (post := fun _ => stepPost (noReturn inv) Q) (step cur hc))
+      (post := fun _ => ForInStep.elim Q (noReturn inv)) (step cur hc))
     (noReturn_le_fun hEnd)
   unfold Gadget.forLoopWithInvariant at h
   unfold Gadget.forLoopWithInvariantReturning
@@ -546,7 +418,7 @@ public theorem Spec.forInTop
     {epost : EPred}
     (step : ∀ pref cur suff (_h : Named.mk `h_prefix none (ForIn.toList xs = pref ++ cur :: suff)) b,
       Triple (f cur b) (binderNameHint pref (fun pref : List α => (pref, `pref)) <| binderNameHint cur f <|
-          binderNameHint suff (fun rest : List α => (rest, `rest)) ⊤) (stepPost (fun b' => ⌜Named.mk `h_last none (suff = [])⌝ ⇨ Q b') Q) epost) :
+          binderNameHint suff (fun rest : List α => (rest, `rest)) ⊤) (ForInStep.elim Q (fun b' => ⌜Named.mk `h_last none (suff = [])⌝ ⇨ Q b')) epost) :
     Triple (forIn xs init f) (⌜Named.mk `h_empty none (ForIn.toList xs = [])⌝ ⇨ Q init) Q epost := by
   rw [PureForIn.forIn_eq]
   let inv : Invariant α β Pred := fun _ suff b =>
@@ -580,7 +452,7 @@ public theorem Spec.forIn'Top
     (step : ∀ pref cur suff (h : Named.mk `h_prefix none (ForIn.toList xs = pref ++ cur :: suff)) b,
       Triple (f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [Named.mk_eq] at h; simp [h])) b) (binderNameHint pref (fun pref : List α => (pref, `pref)) <| binderNameHint cur f <|
           binderNameHint suff (fun rest : List α => (rest, `rest)) ⊤)
-        (stepPost (fun b' => ⌜Named.mk `h_last none (suff = [])⌝ ⇨ Q b') Q) epost) :
+        (ForInStep.elim Q (fun b' => ⌜Named.mk `h_last none (suff = [])⌝ ⇨ Q b')) epost) :
     Triple (forIn' xs init f) (⌜Named.mk `h_empty none (ForIn.toList xs = [])⌝ ⇨ Q init) Q epost := by
   rw [PureForIn'.forIn'_eq]
   let inv : Invariant α β Pred := fun _ suff b =>
@@ -653,14 +525,14 @@ public theorem Spec.forIn'_list_inv_done
         (f cur (by simp [h]) b)
         (binderNameHint pref inv <| binderNameHint cur f <| binderNameHint b (inv pref cur (next :: rest)) <|
           inv pref cur (next :: rest) b)
-        (stepPost (inv (pref ++ [cur]) next rest) (done xs))
+        (ForInStep.elim (done xs) (inv (pref ++ [cur]) next rest))
         epost)
     (step_last : ∀ pref cur (h : xs = pref ++ [cur]) b,
       Triple
         (f cur (by simp [h]) b)
         (binderNameHint pref inv <| binderNameHint cur f <| binderNameHint b (inv pref cur []) <|
           inv pref cur [] b)
-        (stepPost (done xs) (done xs))
+        (ForInStep.elim (done xs) (done xs))
         epost) :
     Triple
       (forIn' xs init f)
@@ -712,14 +584,14 @@ public theorem Spec.forLoopWithInvariantAndDone
           binderNameHint next (fun next : α => (next, `next)) <| binderNameHint rest (fun rest : List α => (rest, `rest)) <|
           binderNameHint b (inv pref cur (next :: rest)) <|
           inv pref cur (next :: rest) b)
-        (stepPost (inv (pref ++ [cur]) next rest) (done (ForIn.toList xs)))
+        (ForInStep.elim (done (ForIn.toList xs)) (inv (pref ++ [cur]) next rest))
         epost)
     (step_last : ∀ pref cur (h : Named.mk `h_prefix none (ForIn.toList xs = pref ++ [cur])) b,
       Triple
         (f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [Named.mk_eq] at h; simp [h])) b)
         (binderNameHint pref (fun pref : List α => (pref, `pref)) <| binderNameHint cur f <| binderNameHint b (inv pref cur []) <|
           inv pref cur [] b)
-        (stepPost (done (ForIn.toList xs)) (done (ForIn.toList xs)))
+        (ForInStep.elim (done (ForIn.toList xs)) (done (ForIn.toList xs)))
         epost) :
     Triple
       (forLoopWithInvariantAndDone xs init f inv done)
@@ -753,14 +625,14 @@ public theorem Spec.forLoopWithInvariantAndDoneReturning
           binderNameHint next (fun next : α => (next, `next)) <| binderNameHint rest (fun rest : List α => (rest, `rest)) <|
           binderNameHint s (inv pref cur (next :: rest)) <|
           inv pref cur (next :: rest) s)
-        (stepPost (noReturn (inv (pref ++ [cur]) next rest)) (onExit Q (done (ForIn.toList xs))))
+        (ForInStep.elim (onExit Q (done (ForIn.toList xs))) (noReturn (inv (pref ++ [cur]) next rest)))
         epost)
     (step_last : ∀ pref cur (h : Named.mk `h_prefix none (ForIn.toList xs = pref ++ [cur])) s,
       Triple
         (f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [Named.mk_eq] at h; simp [h])) (none, s))
         (binderNameHint pref (fun pref : List α => (pref, `pref)) <| binderNameHint cur f <| binderNameHint s (inv pref cur []) <|
           inv pref cur [] s)
-        (stepPost (onExit Q (done (ForIn.toList xs))) (onExit Q (done (ForIn.toList xs))))
+        (ForInStep.elim (onExit Q (done (ForIn.toList xs))) (onExit Q (done (ForIn.toList xs))))
         epost)
     (hD : ∀ s, binderNameHint s (done (ForIn.toList xs)) (done (ForIn.toList xs) s) ⊑ Q (none, s)) :
     Triple
@@ -773,12 +645,12 @@ public theorem Spec.forLoopWithInvariantAndDoneReturning
     (fun pref cur rest => noReturn (inv pref cur rest)) (fun l => onExit Q (done l))
     (fun pref cur next rest hh => noReturn_step (inv := inv pref cur (next :: rest))
       (x := fun b => f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [Named.mk_eq] at hh; simp [hh])) b)
-      (post := fun _ => stepPost (noReturn (inv (pref ++ [cur]) next rest))
-        (onExit Q (done (ForIn.toList xs))))
+      (post := fun _ => ForInStep.elim (onExit Q (done (ForIn.toList xs)))
+        (noReturn (inv (pref ++ [cur]) next rest)))
       (step_mid pref cur next rest hh))
     (fun pref cur hh => noReturn_step (inv := inv pref cur [])
       (x := fun b => f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [Named.mk_eq] at hh; simp [hh])) b)
-      (post := fun _ => stepPost (onExit Q (done (ForIn.toList xs))) (onExit Q (done (ForIn.toList xs))))
+      (post := fun _ => ForInStep.elim (onExit Q (done (ForIn.toList xs))) (onExit Q (done (ForIn.toList xs))))
       (step_last pref cur hh))
   unfold Gadget.forLoopWithInvariantAndDone at h
   unfold Gadget.forLoopWithInvariantAndDoneReturning

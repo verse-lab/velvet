@@ -1,39 +1,12 @@
 module
 
-public import Velvet.Core.Specs
+public import Velvet.Core.Loop.PartialLoop
 public import Velvet.Core.Ghost
-public import Velvet.Core.Partial
-public import Std.WP
-public import Std.WP.Gadget.ForIn
-public import Std.WP.Triple.SpecLemmas
-public import Std.Internal.ForIn
-
-open Std.Internal
-open Std.WP
-open Std.WP.Assertion
-open Lean.Order
-open WPPartial
+public import Velvet.Core.Named
 
 universe u u₁ u₂ v w uμ
 
 namespace Loop
-
-/-- Our own least-fixed-point loop: `partial_fixpoint` over the loop body. -/
-@[expose, specialize] public def forIn.loop {β : Type u} {m : Type u → Type v}
-    [Monad m] [∀ α, Lean.Order.CCPO (m α)] [Lean.Order.MonoBind m]
-    (f : Unit → β → m (ForInStep β)) (b : β) : m β := do
-    match ← f () b with
-      | ForInStep.done b  => pure b
-      | ForInStep.yield b => forIn.loop f b
-  partial_fixpoint
-
-public structure PartialLoop where
-  mk ::
-
-public instance instForInPartialLoopOfCCPO {m : Type u → Type v}
-    [Monad m] [∀ α, Lean.Order.CCPO (m α)] [Lean.Order.MonoBind m] :
-    ForIn m PartialLoop Unit where
-  forIn _ init f := forIn.loop f init
 
 /-!
 ## Gadgets

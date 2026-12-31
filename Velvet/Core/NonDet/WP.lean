@@ -2,9 +2,12 @@ module
 
 public import Velvet.Core.NonDet.Defs
 public import Velvet.Core.Loop.Gadgets
+public import Velvet.Core.Specs
+public import Velvet.Core.Partial
+public import Std.WP.Triple.SpecLemmas
 public import Std.WP
 
-open Std.WP Lean.Order Loop Loop.Gadget WPPartial
+open Std.WP Lean.Order Loop Loop.Gadget
 
 universe u v w z
 
@@ -12,7 +15,7 @@ universe u v w z
 
 variable {mode : NondetMode}
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
-variable {div_post : EPred} {div_pre : EPred → Pred}
+variable {divergencePre : EPred → Pred}
 variable [Monad m] [Assertion Pred] [∀ P : Pred, PreservesSup (meet P)] [Assertion EPred]
 
 /-- Non-deterministic choice quantifier. Demonic choice requires all valid
@@ -70,17 +73,17 @@ theorem sup_mono' {Pred : Type w} [Assertion Pred] {P P' Q Q' : Pred}
 
 /-- Unified weakest-precondition semantics for `NonDetT mode m`.
 
-Demonic choice requires `div_pre epost` when no witness exists. A
+Demonic choice requires `divergencePre epost` when no witness exists. A
 loop can be justified either by an invariant whose states permit divergence,
 or by an invariant paired with a well-founded relation that every iteration descends. -/
 public noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u}
+    [WPAdmissible m divergencePre] {α : Type u}
     (x : NonDetT mode m α) (post : α → Pred) (epost : EPred) : Pred :=
   match x with
   | .pure ret => post ret
   | .vis c f => Std.WP.wp c (fun b => wp (f b) post epost) epost
   | @NonDetT.pickCont _ _ _ _ p _ f =>
-      mode.choice p (fun t => wp (f t) post epost) (div_pre epost)
+      mode.choice p (fun t => wp (f t) post epost) (divergencePre epost)
   | .repeatCont (β := β) init f cont =>
       let partialBranch :=
         ⨆ (inv : β → Pred) (stepPost : β → ForInStep β → Pred),
@@ -88,7 +91,7 @@ public noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           inv init ⊓
           ⌜∀ b b', stepPost b (.yield b') ⊑ inv b'⌝ ⊓
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b') post epost⌝ ⊓
-          ⌜∀ b, inv b ⊑ div_pre epost⌝
+          ⌜∀ b, inv b ⊑ divergencePre epost⌝
       let totalBranch :=
         ⨆ (inv : ForInStep β → Pred) (rel : {r : β → β → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (f b)
@@ -100,16 +103,16 @@ public noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
       partialBranch ⊔ totalBranch
 
 public noncomputable abbrev wpDemonic [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u} :=
+    [WPAdmissible m divergencePre] {α : Type u} :=
   wp (mode := .demonic) (m := m) (α := α)
 
 public noncomputable abbrev wpAngelic [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u} :=
+    [WPAdmissible m divergencePre] {α : Type u} :=
   wp (mode := .angelic) (m := m) (α := α)
 
 omit [∀ P : Pred, PreservesSup (meet P)] in
 public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α β : Type u}
+    [WPAdmissible m divergencePre] {α β : Type u}
     (x : NonDetT mode m α) (f : α → NonDetT mode m β)
     (post : β → Pred) (epost : EPred) :
     wp (x >>= f) post epost = wp x (fun a => wp (f a) post epost) epost := by
@@ -123,9 +126,9 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
       funext b
       exact ih b f post epost
   | pickCont τ p g ih =>
-      show mode.choice p (fun t => wp (g t >>= f) post epost) (div_pre epost) =
+      show mode.choice p (fun t => wp (g t >>= f) post epost) (divergencePre epost) =
         mode.choice p (fun t => wp (g t)
-          (fun a => wp (f a) post epost) epost) (div_pre epost)
+          (fun a => wp (f a) post epost) epost) (divergencePre epost)
       congr 1
       funext t
       exact ih t f post epost
@@ -135,7 +138,7 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b, inv b ⊑ wp (g b) (stepPost b) epost⌝ ⊓ inv init ⊓
           ⌜∀ b b', stepPost b (.yield b') ⊑ inv b'⌝ ⊓
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b' >>= f) post epost⌝ ⊓
-          ⌜∀ b, inv b ⊑ div_pre epost⌝) ⊔
+          ⌜∀ b, inv b ⊑ divergencePre epost⌝) ⊔
         (⨆ (inv : ForInStep state → Pred) (rel : {r : state → state → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (g b)
             (fun r => match r with
@@ -148,7 +151,7 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b b', stepPost b (.yield b') ⊑ inv b'⌝ ⊓
           ⌜∀ b b', stepPost b (.done b') ⊑
             wp (cont b') (fun a => wp (f a) post epost) epost⌝ ⊓
-          ⌜∀ b, inv b ⊑ div_pre epost⌝) ⊔
+          ⌜∀ b, inv b ⊑ divergencePre epost⌝) ⊔
         (⨆ (inv : ForInStep state → Pred) (rel : {r : state → state → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (g b)
             (fun r => match r with
@@ -159,17 +162,8 @@ public theorem wp_bind [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
             wp (cont b) (fun a => wp (f a) post epost) epost⌝))
       simp only [ih]
 
-omit [∀ P : Pred, PreservesSup (meet P)] in
-public theorem div_pre_mono [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {epost epost' : EPred}
-    (h : epost ⊑ epost') : div_pre epost ⊑ div_pre epost' := by
-  let post : PUnit.{u+1} → Pred := fun _ => ⊤
-  rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost]
-  rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost']
-  exact WP.wp_monotone_epost h
-
 public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u} (x : NonDetT mode m α) :
+    [WPAdmissible m divergencePre] {α : Type u} (x : NonDetT mode m α) :
     ∀ (post post' : α → Pred) (epost epost' : EPred),
       epost ⊑ epost' → post ⊑ post' → wp x post epost ⊑ wp x post' epost' := by
   induction x with
@@ -187,8 +181,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
       simp only [wp]
       apply meet_mono
       · exact himp_mono_right
-          (div_pre_mono (m := m) (div_post := div_post)
-            (div_pre := div_pre) hepost)
+          (WPDivergence.mono (m := m) hepost)
       · apply iInf_mono
         intro a
         exact ih a.val post post' epost epost' hepost hpost
@@ -216,7 +209,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           (cont_ih b' post post' epost epost' hepost hpost)
       · apply CompleteLattice.ofProp_mono
         intro h b
-        exact PartialOrder.rel_trans (h b) (div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) hepost)
+        exact PartialOrder.rel_trans (h b) (WPDivergence.mono (m := m) hepost)
     · apply iSup_mono; intro inv
       apply iSup_mono; intro rel
       refine meet_mono (meet_mono ?_ PartialOrder.rel_refl) ?_
@@ -231,18 +224,18 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
 
 @[instance_reducible]
 public noncomputable def wpInst [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u} :
+    [WPAdmissible m divergencePre] {α : Type u} :
     WP (NonDetT mode m α) α Pred EPred where
   trans x := PredTrans.mk (wp x) fun hpost hepost => wp_monotone x _ _ _ _ hepost hpost
 
 public theorem wp_eq [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {α : Type u} (x : NonDetT mode m α)
+    [WPAdmissible m divergencePre] {α : Type u} (x : NonDetT mode m α)
     (post : α → Pred) (epost : EPred) :
     Std.WP.wp (self := wpInst) x post epost = wp x post epost :=
   congrFun (congrFun PredTrans.apply_mk post) epost
 
 public noncomputable instance instWPMonadNonDetT [WPMonad m Pred EPred]
-    [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre] :
+    [∀ γ, CCPO (m γ)] [WPAdmissible m divergencePre] :
     WPMonad (NonDetT mode m) Pred EPred where
   toWP _ := wpInst
   pure_le_wp_pure _ _ _ := by rw [wp_eq]; exact PartialOrder.rel_refl
@@ -252,22 +245,22 @@ public noncomputable instance instWPMonadNonDetT [WPMonad m Pred EPred]
 
 @[simp]
 public theorem wp_pickSuchThat [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] (τ : Type u) (p : τ → Prop)
+    [WPAdmissible m divergencePre] (τ : Type u) (p : τ → Prop)
     [wf : Findable p] (name : Lean.Name)
     (post : τ → Pred) (epost : EPred) :
     Std.WP.wp (NonDetT.pickSuchThat (m := m) (mode := mode) τ p (wf := wf) name) post epost =
-      mode.choice p post (div_pre epost) := wp_eq ..
+      mode.choice p post (divergencePre epost) := wp_eq ..
 
 @[simp]
 public theorem wp_pick (τ : Type u) [Inhabited τ] [WPMonad m Pred EPred]
-    [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre]
+    [∀ γ, CCPO (m γ)] [WPAdmissible m divergencePre]
     (post : τ → Pred) (epost : EPred) :
     Std.WP.wp (NonDetT.pick (m := m) (mode := mode) τ) post epost =
       match mode with
       | .demonic => ⨅ (a : τ), post a
       | .angelic => ⨆ (a : τ), post a := by
   rw [wp_eq]
-  change mode.choice (fun _ => True) post (div_pre epost) = _
+  change mode.choice (fun _ => True) post (divergencePre epost) = _
   cases mode
   · rw [choice_demonic]
     have hnone : (⌜¬ ∃ _ : τ, True⌝ : Pred) = ⊥ := by simp
@@ -281,14 +274,14 @@ public theorem wp_pick (τ : Type u) [Inhabited τ] [WPMonad m Pred EPred]
 
 @[simp]
 public theorem wp_assume' [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] (as : Prop)
+    [WPAdmissible m divergencePre] (as : Prop)
     [Decidable as] (post : PUnit.{u+1} → Pred) (epost : EPred) :
     Std.WP.wp (NonDetT.assume' (m := m) (mode := mode) as) post epost =
       match mode with
-      | .demonic => (⌜¬as⌝ ⇨ div_pre epost) ⊓ (⌜as⌝ ⇨ post .unit)
+      | .demonic => (⌜¬as⌝ ⇨ divergencePre epost) ⊓ (⌜as⌝ ⇨ post .unit)
       | .angelic => ⌜as⌝ ⊓ post .unit := by
   rw [wp_eq]
-  change mode.choice (fun _ => as) (fun _ => post .unit) (div_pre epost) = _
+  change mode.choice (fun _ => as) (fun _ => post .unit) (divergencePre epost) = _
   cases mode with
   | demonic =>
     rw [choice_demonic]
@@ -342,24 +335,24 @@ public theorem wp_assume' [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
 
 @[spec]
 public theorem demonic_pickSuchThat_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [∀ P : Pred, PreservesSup (meet P)] [Assertion EPred]
     [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre]
+    [WPAdmissible m divergencePre]
     (name : Lean.Name) (τ : Type u) (p : τ → Prop) [wf : Findable p]
     {post : τ → Pred} {epost : EPred} :
     Triple (NonDetT.pickSuchThat (mode := .demonic) (m := m) τ p (wf := wf) name)
-      ((⌜¬ ∃ a, p a⌝ ⇨ div_pre epost) ⊓
+      ((⌜¬ ∃ a, p a⌝ ⇨ divergencePre epost) ⊓
         ⨅ (a : { a : τ // p a }), post a.val) post epost := by
   refine Triple.intro ?_
   rw [wp_pickSuchThat, choice_demonic]
 
 @[spec]
 public theorem demonic_pick_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [∀ P : Pred, PreservesSup (meet P)] [Assertion EPred]
     [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre]
+    [WPAdmissible m divergencePre]
     (τ : Type u) [Inhabited τ] {post : τ → Pred} {epost : EPred} :
     Triple (NonDetT.pick (mode := .demonic) (m := m) τ)
       (⨅ (a : τ), post a) post epost := by
@@ -368,12 +361,12 @@ public theorem demonic_pick_spec {m : Type u → Type v} {Pred EPred : Type u}
 
 @[spec]
 public theorem demonic_assume_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [Assertion EPred] [∀ P : Pred, PreservesSup (meet P)] [WPMonad m Pred EPred]
-    [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre]
+    [∀ γ, CCPO (m γ)] [WPAdmissible m divergencePre]
     (as : Prop) [Decidable as] {post : PUnit.{u+1} → Pred} {epost : EPred} :
     Triple (NonDetT.assume' (mode := .demonic) (m := m) as)
-      ((⌜¬as⌝ ⇨ div_pre epost) ⊓ (⌜as⌝ ⇨ post .unit)) post epost := by
+      ((⌜¬as⌝ ⇨ divergencePre epost) ⊓ (⌜as⌝ ⇨ post .unit)) post epost := by
   refine Triple.intro ?_
   rw [wp_assume']
 
@@ -383,9 +376,9 @@ public theorem demonic_assume_spec {m : Type u → Type v} {Pred EPred : Type u}
 
 @[spec]
 public theorem angelic_pickSuchThat_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [Assertion EPred] [∀ P : Pred, PreservesSup (meet P)] [WPMonad m Pred EPred]
-    [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre]
+    [∀ γ, CCPO (m γ)] [WPAdmissible m divergencePre]
     (name : Lean.Name) (τ : Type u) (p : τ → Prop) [wf : Findable p]
     (w : τ)
     (h : Named.mk name none (p w))
@@ -404,10 +397,10 @@ public theorem angelic_pickSuchThat_spec {m : Type u → Type v} {Pred EPred : T
 
 @[spec]
 public theorem angelic_pick_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [∀ P : Pred, PreservesSup (meet P)] [Assertion EPred]
     [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre]
+    [WPAdmissible m divergencePre]
     (τ : Type u) [Inhabited τ] (w : τ) {post : τ → Pred} {epost : EPred} :
     Triple (NonDetT.pick (mode := .angelic) (m := m) τ)
       (post w) post epost := by
@@ -417,9 +410,9 @@ public theorem angelic_pick_spec {m : Type u → Type v} {Pred EPred : Type u}
 
 @[spec]
 public theorem angelic_assume_spec {m : Type u → Type v} {Pred EPred : Type u}
-    {div_post : EPred} {div_pre : EPred → Pred}
+    {divergencePre : EPred → Pred}
     [Monad m] [Assertion Pred] [Assertion EPred] [∀ P : Pred, PreservesSup (meet P)] [WPMonad m Pred EPred]
-    [∀ γ, CCPO (m γ)] [WPPartial m Pred EPred div_post div_pre]
+    [∀ γ, CCPO (m γ)] [WPAdmissible m divergencePre]
     (as : Prop) [Decidable as] {post : PUnit.{u+1} → Pred} {epost : EPred} :
     Triple (NonDetT.assume' (mode := .angelic) (m := m) as)
       (⌜as⌝ ⊓ post .unit) post epost := by

@@ -13,4 +13,4 @@ public import Velvet.Core.NonDet
 public import Velvet.Core.DecidableWP
 
 open scoped GhostSyntax Std.WP Lean.Order
-open Std.WP Named Loop Specs WPPartial NonDetT
+open Std.WP Named Loop Specs NonDetT

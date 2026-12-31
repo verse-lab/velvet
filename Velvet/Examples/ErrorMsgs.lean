@@ -3,7 +3,7 @@ module
 public import Velvet
 public meta import Velvet
 
-open Std.WP Named Loop Specs WPPartial Lean.Order
+open Std.WP Named Loop Specs Lean.Order
 
 /-
 # Error message examples
@@ -139,17 +139,17 @@ do
     i := i + 1
   return 0
 
-/- Partial correctness while loop in a monad with CCPO & MonoBind but lacking WPPartial instance. -/
-@[expose] public def NoWPPartialMonad (α : Type) : Type := Option α
-public instance : Monad NoWPPartialMonad := inferInstanceAs (Monad Option)
-public instance : WPMonad NoWPPartialMonad Prop (Unit → Prop) := inferInstanceAs (WPMonad Option Prop (Unit → Prop))
-public instance (α : Type) : CCPO (NoWPPartialMonad α) := inferInstanceAs (CCPO (Option α))
-public instance : MonoBind NoWPPartialMonad where
+/- Partial correctness while loop in a monad with CCPO & MonoBind but lacking WPAdmissible instance. -/
+@[expose] public def NoWPAdmissibleMonad (α : Type) : Type := Option α
+public instance : Monad NoWPAdmissibleMonad := inferInstanceAs (Monad Option)
+public instance : WPMonad NoWPAdmissibleMonad Prop (Unit → Prop) := inferInstanceAs (WPMonad Option Prop (Unit → Prop))
+public instance (α : Type) : CCPO (NoWPAdmissibleMonad α) := inferInstanceAs (CCPO (Option α))
+public instance : MonoBind NoWPAdmissibleMonad where
   bind_mono_left := MonoBind.bind_mono_left (m := Option)
   bind_mono_right := MonoBind.bind_mono_right (m := Option)
 
 set_option velvet.semantics.termination "partial" in
-method badWhileNoWPPartial (n : Nat) returns (res : Nat) in NoWPPartialMonad
+method badWhileNoWPAdmissible (n : Nat) returns (res : Nat) in NoWPAdmissibleMonad
   requires True
   signals (_ : Unit) => True
   ensures res = 0
@@ -170,11 +170,11 @@ error: No spec applicable to program Gadget.whileLoopPartial 0
       pure (ForInStep.yield i)
     else pure (ForInStep.done i))
   (fun i => ⌜⟪invariant1 : True⟫⌝)
-  none in monad NoWPPartialMonad. Candidates were [SpecProof.global Loop.Spec.whileLoopPartial].
+  none in monad NoWPAdmissibleMonad. Candidates were [SpecProof.global Loop.Spec.whileLoopPartial].
 -/
 #guard_msgs in
-prove_correct badWhileNoWPPartial by
-  velvet_vcgen [badWhileNoWPPartial] with finish
+prove_correct badWhileNoWPAdmissible by
+  velvet_vcgen [badWhileNoWPAdmissible] with finish
 
 /- Signals with multiple binders when no `in` monad stack is provided. -/
 /-- error: expected exactly one explicit binder in `signals` when no `in` monad stack is given, got 2 -/

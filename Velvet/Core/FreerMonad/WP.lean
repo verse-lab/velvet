@@ -12,7 +12,7 @@ public import Std.WP.Triple.SpecLemmas
 
 open Lean.Order
 
-open Std.WP Lean.Order Loop.Gadget WPPartial
+open Std.WP Lean.Order Loop.Gadget
 
 
 theorem inf_mono [Assertion Pred] {P P' Q Q' : Pred} (hp : P ⊑ P') (hq : Q ⊑ Q'):
@@ -26,13 +26,13 @@ theorem inf_mono [Assertion Pred] {P P' Q Q' : Pred} (hp : P ⊑ P') (hq : Q ⊑
     apply hq
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
-variable {div_post : EPred} {div_pre : EPred → Pred}
+variable {divergencePre : EPred → Pred}
 variable [Monad m] [Assertion Pred] [Assertion EPred]
 
 namespace FreerMonad
 
 noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [∀ α, WP (e α) α Pred EPred] [WPPartial m Pred EPred div_post div_pre] {α : Type u}
+    [∀ α, WP (e α) α Pred EPred] [WPAdmissible m divergencePre] {α : Type u}
     (x : FreerMonad e α) (post : α → Pred) (epost : EPred) : Pred :=
   match x with
   | .ret val => post val
@@ -44,7 +44,7 @@ noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           inv init ⊓
           ⌜∀ b b', stepPost b (.yield b') ⊑ inv b'⌝ ⊓
           ⌜∀ b b', stepPost b (.done b') ⊑ wp (cont b') post epost⌝ ⊓
-          ⌜∀ b, inv b ⊑ div_pre epost⌝
+          ⌜∀ b, inv b ⊑ divergencePre epost⌝
       let totalBranch :=
         ⨆ (inv : ForInStep β → Pred) (rel : {r : β → β → Prop // WellFounded r}),
           ⌜∀ b, inv (.yield b) ⊑ wp (f b)
@@ -55,21 +55,12 @@ noncomputable def wp [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           ⌜∀ b, inv (.done b) ⊑ wp (cont b) post epost⌝
       partialBranch ⊔ totalBranch
 
-public theorem div_pre_mono [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [WPPartial m Pred EPred div_post div_pre] {epost epost' : EPred}
-    (h : epost ⊑ epost') : div_pre epost ⊑ div_pre epost' := by
-  let post : PUnit.{u+1} → Pred := fun _ => ⊤
-  rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost]
-  rw [← WPPartial.wp_bot (m := m) (div_post := div_post) (div_pre := div_pre) post epost']
-  exact WP.wp_monotone_epost h
-
-
 theorem sup_mono' {Pred : Type w} [Assertion Pred] {P P' Q Q' : Pred}
     (hP : P ⊑ P') (hQ : Q ⊑ Q') : P ⊔ Q ⊑ P' ⊔ Q' :=
   join_mono hP hQ
 
 public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [∀ α, WP (e α) α Pred EPred] [WPPartial m Pred EPred div_post div_pre]
+    [∀ α, WP (e α) α Pred EPred] [WPAdmissible m divergencePre]
     {α : Type u} (x : FreerMonad e α) :
     ∀ (post post' : α → Pred) (epost epost' : EPred),
       epost ⊑ epost' → post ⊑ post' → wp (m := m) x post epost ⊑ wp (m := m) x post' epost' := by
@@ -100,7 +91,7 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
           (cont_ih b' post post' epost epost' hepost hpost)
       · apply CompleteLattice.ofProp_mono
         intro h b
-        exact PartialOrder.rel_trans (h b) (div_pre_mono (m := m) (div_post := div_post) (div_pre := div_pre) hepost)
+        exact PartialOrder.rel_trans (h b) (WPDivergence.mono (m := m) hepost)
     · apply iSup_mono; intro inv
       apply iSup_mono; intro rel
       refine meet_mono (meet_mono ?_ PartialOrder.rel_refl) ?_
@@ -115,12 +106,12 @@ public theorem wp_monotone [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
 
 @[instance_reducible]
 public noncomputable def wpInst [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [∀ α, WP (e α) α Pred EPred] [WPPartial m Pred EPred div_post div_pre] {α : Type u} :
+    [∀ α, WP (e α) α Pred EPred] [WPAdmissible m divergencePre] {α : Type u} :
     WP (FreerMonad e α) α Pred EPred where
   trans x := PredTrans.mk (wp (m := m) x) fun hpost hepost => wp_monotone x _ _ _ _ hepost hpost
 
 public theorem wp_eq [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [∀ α, WP (e α) α Pred EPred] [WPPartial m Pred EPred div_post div_pre] {α : Type u}
+    [∀ α, WP (e α) α Pred EPred] [WPAdmissible m divergencePre] {α : Type u}
     (x : FreerMonad e α) (post : α → Pred) (epost : EPred) :
     Std.WP.wp (self := wpInst (m := m)) x post epost = wp (m := m) x post epost :=
   congrFun (congrFun PredTrans.apply_mk post) epost
@@ -130,13 +121,13 @@ public theorem wp_eq [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
 
 This is a `def` rather than an `instance`: the interpretation monad `m` does not occur in
 `WPMonad (FreerMonad e) Pred EPred`, so instance search has no way to determine it (and hence
-no way to determine the `WPPartial` `outParam`s `div_post`/`div_pre` either). Supply it
+no way to determine the `WPAdmissible` `outParam` `divergencePre` either). Supply it
 explicitly at use sites, e.g. `letI := wpMonadInst (m := m)`.
 -/
 @[instance_reducible]
 public noncomputable def wpMonadInst [WPMonad m Pred EPred]
     [∀ γ, CCPO (m γ)] [∀ α, WP (e α) α Pred EPred]
-    [WPPartial m Pred EPred div_post div_pre] :
+    [WPAdmissible m divergencePre] :
     WPMonad (FreerMonad e) Pred EPred where
   toWP _ := wpInst (m := m)
   pure_le_wp_pure _ _ _ := by rw [wp_eq]; exact PartialOrder.rel_refl
@@ -167,7 +158,7 @@ public noncomputable def wpMonadInst [WPMonad m Pred EPred]
 
 theorem soundness [WPMonad m Pred EPred] [HasInterpreter e m]
     [∀ γ, CCPO (m γ)] [MonoBind m] [∀ α, WP (e α) α Pred EPred] [LawfulEffWP e m Pred EPred]
-    [WPPartial m Pred EPred div_post div_pre] (c : FreerMonad e α):
+    [WPAdmissible m divergencePre] (c : FreerMonad e α):
     wp (m := m) c post epost ⊑ Std.WP.wp c.interp post epost := by
       induction c with
       | ret val =>
@@ -194,23 +185,15 @@ theorem soundness [WPMonad m Pred EPred] [HasInterpreter e m]
           apply CompleteLattice.meet_ofProp_le; intro hdone
           apply CompleteLattice.meet_ofProp_le; intro hyield
           apply CompleteLattice.ofProp_meet_le; intro hbody
-          let inv' : β ⊕ β → Pred := fun
-            | .inl b => inv b
-            | .inr b => wp (m := m) (cont b) post epost
           have hloop : Triple
               (Loop.forIn.loop (fun _ b => (f b).interp) init)
-              (inv' (.inl init)) (fun b => inv' (.inr b)) epost := by
-            apply Loop.forInLoop_partial (div_post := div_post) (div_pre := div_pre)
-            · exact hdiv
-            · intro b
-              apply Triple.intro
-              apply PartialOrder.rel_trans (hbody b)
-              apply PartialOrder.rel_trans (f_ih b)
-              apply WP.wp_monotone_post
-              intro r
-              cases r with
-              | yield b' => exact hyield b b'
-              | done b' => exact hdone b b'
+              (inv init) (fun b => wp (m := m) (cont b) post epost) epost :=
+            ⟨Loop.LoopPartial.partial_inv (m := m) (r := Loop.PartialLoop.mk) (f := fun _ b => (f b).interp)
+              inv _ hdiv fun b => PartialOrder.rel_trans (hbody b) (PartialOrder.rel_trans (f_ih b)
+                (WP.wp_monotone_post fun r => by
+                  cases r with
+                  | yield b' => exact hyield b b'
+                  | done b' => exact hdone b b'))⟩
           apply PartialOrder.rel_trans hloop.le_wp
           apply PartialOrder.rel_trans
           · exact WP.wp_monotone_post (fun b => cont_ih b)
@@ -221,12 +204,11 @@ theorem soundness [WPMonad m Pred EPred] [HasInterpreter e m]
           apply CompleteLattice.ofProp_meet_le; intro hbody
           have hloop : Triple
               (Loop.forIn.loop (fun _ b => (f b).interp) init)
-              (inv (.yield init)) (fun b => inv (.done b)) epost := by
-            apply Loop.forInLoop_total (rel := rel.1) (wf := rel.2)
-            intro b
-            apply Triple.intro
-            exact PartialOrder.rel_trans (hbody b)
-              (f_ih b)
+              (inv (.yield init)) (fun b => inv (.done b)) epost :=
+            ⟨Loop.LoopFold.total_inv (m := m) (r := Loop.PartialLoop.mk) (f := fun _ b => (f b).interp)
+              (fun b => inv (.yield b)) (fun b => inv (.done b)) rel.1 rel.2 fun b =>
+              PartialOrder.rel_trans (hbody b) (PartialOrder.rel_trans (f_ih b)
+                (WP.wp_monotone_post fun r => by cases r <;> exact PartialOrder.rel_refl))⟩
           apply PartialOrder.rel_trans hloop.le_wp
           apply PartialOrder.rel_trans
           · apply WP.wp_monotone_post
@@ -237,9 +219,9 @@ theorem soundness [WPMonad m Pred EPred] [HasInterpreter e m]
 variable (m) in
 /-- A triple for `x` under `wpMonadInst (m := m)`. -/
 abbrev Triple {e : Type u → Type v'} [WPMonad m Pred EPred] [∀ γ, CCPO (m γ)]
-    [∀ α, WP (e α) α Pred EPred] [WPPartial m Pred EPred div_post div_pre] {α : Type u}
+    [∀ α, WP (e α) α Pred EPred] [WPAdmissible m divergencePre] {α : Type u}
     (x : FreerMonad e α) (pre : Pred) (post : α → Pred) (epost : EPred) : Prop :=
-  letI := wpMonadInst (m := m) (e := e) (div_post := div_post) (div_pre := div_pre)
+  letI := wpMonadInst (m := m) (e := e) (divergencePre := divergencePre)
   Std.WP.Triple x pre post epost
 
 end FreerMonad

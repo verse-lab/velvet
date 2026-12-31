@@ -5,92 +5,23 @@ public import Velvet.Core.NonDet.WP
 public import Velvet.Core.Loop.Specs
 public import Velvet.Core.Partial
 
-open Std.WP Lean.Order WPPartial
+open Std.WP Lean.Order
 
 universe u v w z
 
 @[expose] public section
 
-/-- Pointwise function-order bottom is the constant bottom function. -/
-private theorem pi_bot_eq {α : Sort u} {β : α → Sort v} [∀ x, CCPO (β x)] :
-    (Lean.Order.bot : ∀ x, β x) = fun _ => Lean.Order.bot := by
-  apply PartialOrder.rel_antisymm
-  · exact bot_le _
-  · intro x
-    exact bot_le ((Lean.Order.bot : ∀ x, β x) x)
-
-/-- The operational failure computation is the true bottom of the base
-monad's CCPO. -/
-public class CCPOBotLawful (m : Type u → Type v) [∀ α, CCPO (m α)] [CCPOBot m] where
-  bot_eq : ∀ {α : Type u}, CCPOBot.compBot (m := m) (α := α) = Lean.Order.bot
-
-public instance : CCPOBotLawful Option where
-  bot_eq := by
-    intro α
-    have h : (Lean.Order.bot : Option α) ⊑ none := bot_le none
-    generalize hx : (Lean.Order.bot : Option α) = x at h ⊢
-    change FlatOrder.rel (b := none) x none at h
-    cases h <;> rfl
-
-public instance : CCPOBotLawful DivM where
-  bot_eq := by
-    intro α
-    have h : (Lean.Order.bot : DivM α) ⊑ DivM.div := bot_le (DivM.div : DivM α)
-    generalize hx : (Lean.Order.bot : DivM α) = x at h ⊢
-    change FlatOrder.rel (b := DivM.div) x DivM.div at h
-    cases h <;> rfl
-
-public instance [∀ α, CCPO (m α)] [CCPOBot m] [CCPOBotLawful m] :
-    CCPOBotLawful (ReaderT ρ m) where
-  bot_eq := by
-    intro α
-    rw [pi_bot_eq]
-    funext r
-    dsimp [CCPOBot.compBot]
-    rw [CCPOBotLawful.bot_eq (m := m)]
-
-public instance [∀ α, CCPO (m α)] [CCPOBot m] [CCPOBotLawful m] :
-    CCPOBotLawful (StateT σ m) where
-  bot_eq := by
-    intro α
-    rw [pi_bot_eq]
-    funext s
-    dsimp [CCPOBot.compBot]
-    rw [CCPOBotLawful.bot_eq (m := m)]
-
-public instance [∀ α, CCPO (m α)] [CCPOBot m] [CCPOBotLawful m] :
-    CCPOBotLawful (ExceptT ε m) where
-  bot_eq := by
-    intro α
-    exact CCPOBotLawful.bot_eq (m := m)
-
 namespace Soundness.DemonicChoice
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
-variable {div_post : EPred} {div_pre : EPred → Pred}
-variable [Monad m] [CCPOBot m] [∀ γ, CCPO (m γ)] [MonoBind m]
-variable [CCPOBotLawful m]
+variable {divergencePre : EPred → Pred}
+variable [Monad m] [ComputableBot m] [∀ γ, CCPO (m γ)] [MonoBind m]
+variable [LawfulComputableBot m]
 variable [Assertion Pred] [∀ P : Pred, PreservesSup (meet P)] [Assertion EPred] [WPMonad m Pred EPred]
-variable [WPPartial m Pred EPred div_post div_pre]
-
-omit [MonoBind m] [∀ P : Pred, PreservesSup (meet P)]
-    [WPPartial m Pred EPred div_post div_pre] in
-private theorem wp_compBot_eq_div_pre {α : Type u}
-    [WPPartial m Pred EPred div_post div_pre]
-    (post : α → Pred) (epost : EPred) :
-    Std.WP.wp (CCPOBot.compBot (m := m) (α := α)) post epost = div_pre epost := by
-  rw [CCPOBotLawful.bot_eq]
-  have hbotEq : (⊥ : m α) =
-      CCPO.csup (α := m α) (c := fun _ => False) WPPartial.emptyChain := by
-    apply PartialOrder.rel_antisymm
-    · exact bot_le _
-    · apply csup_le
-      intro y hy
-      contradiction
-  rw [hbotEq, WPPartial.wp_bot (div_post := div_post) (div_pre := div_pre)]
+variable [WPAdmissible m divergencePre]
 
 /-- Demonic nondeterministic execution refines the unified logical WP for any
-exceptional postcondition. Empty choices reduce to `div_pre epost`; loops are
+exceptional postcondition. Empty choices reduce to `divergencePre epost`; loops are
 justified by either divergence-safe fixed-point induction or a well-founded
 relation. -/
 public theorem ExtractNonDet.extract_refines_wp {α : Type u}
@@ -112,7 +43,7 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
         have hnone : ∀ x, ¬p x := Findable.find_none (p := p) (by simpa using hfind)
         have hexists : ¬∃ x, p x := by simpa using hnone
         have heq : (⌜¬ ∃ x, p x⌝ : Pred) = ⊤ := by simp [hexists]
-        rw [wp_compBot_eq_div_pre, heq, top_himp]
+        rw [WPAdmissible.wp_computableBot, heq, top_himp]
         exact meet_le_left _ _
       · rename_i x hx
         have hp : p x := Findable.find_some_p hx
@@ -131,23 +62,15 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
         apply CompleteLattice.meet_ofProp_le; intro hyield
         apply CompleteLattice.ofProp_meet_le; intro hbody
         rw [NonDetT.run_repeatCont]
-        let inv' : β ⊕ β → Pred := fun
-          | .inl b => inv b
-          | .inr b => NonDetT.wp (cont b) post epost
         have hloop : Triple
             (Loop.forIn.loop (fun _ b => (f b).run) init)
-            (inv' (.inl init)) (fun b => inv' (.inr b)) epost := by
-          apply Loop.forInLoop_partial (div_post := div_post) (div_pre := div_pre)
-          · exact hdiv
-          · intro b
-            apply Triple.intro
-            apply PartialOrder.rel_trans (hbody b)
-            apply PartialOrder.rel_trans (f_ih b (stepPost b))
-            apply WP.wp_monotone_post
-            intro r
-            cases r with
-            | yield b' => exact hyield b b'
-            | done b' => exact hdone b b'
+            (inv init) (fun b => NonDetT.wp (cont b) post epost) epost :=
+          ⟨Loop.LoopPartial.partial_inv (m := m) (r := Loop.PartialLoop.mk) (f := fun _ b => (f b).run)
+            inv _ hdiv fun b => PartialOrder.rel_trans (hbody b) (PartialOrder.rel_trans (f_ih b _)
+              (WP.wp_monotone_post fun r => by
+                cases r with
+                | yield b' => exact hyield b b'
+                | done b' => exact hdone b b'))⟩
         apply PartialOrder.rel_trans hloop.le_wp
         apply PartialOrder.rel_trans
         · exact WP.wp_monotone_post (fun b => cont_ih b post)
@@ -159,12 +82,11 @@ public theorem ExtractNonDet.extract_refines_wp {α : Type u}
         rw [NonDetT.run_repeatCont]
         have hloop : Triple
             (Loop.forIn.loop (fun _ b => (f b).run) init)
-            (inv (.yield init)) (fun b => inv (.done b)) epost := by
-          apply Loop.forInLoop_total (rel := rel.1) (wf := rel.2)
-          intro b
-          apply Triple.intro
-          exact PartialOrder.rel_trans (hbody b)
-            (f_ih b _)
+            (inv (.yield init)) (fun b => inv (.done b)) epost :=
+          ⟨Loop.LoopFold.total_inv (m := m) (r := Loop.PartialLoop.mk) (f := fun _ b => (f b).run)
+            (fun b => inv (.yield b)) (fun b => inv (.done b)) rel.1 rel.2 fun b =>
+            PartialOrder.rel_trans (hbody b) (PartialOrder.rel_trans (f_ih b _)
+              (WP.wp_monotone_post fun r => by cases r <;> exact PartialOrder.rel_refl))⟩
         apply PartialOrder.rel_trans hloop.le_wp
         apply PartialOrder.rel_trans
         · apply WP.wp_monotone_post
