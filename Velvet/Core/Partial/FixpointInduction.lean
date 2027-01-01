@@ -167,9 +167,9 @@ meta def admissibleRule (α f body : Expr) : MetaM Expr := do
   if let some (l, r) := body.and? then
     return ← mkAppOptM ``Lean.Order.admissible_and
       #[none, none, ← mkLambdaFVars #[f] l, ← mkLambdaFVars #[f] r]
-  -- `⦃ pre ⦄ f ⦃ post ; epost ⦄`: admissible if `pre ⊑ div_pre epost` (`hdiv`).
+  -- `⦃ pre ⦄ f ⦃ post ; epost ⦄`: admissible if `pre ⊑ divergencePre epost` (`hdiv`).
   if body.isAppOfArity ``Std.WP.Triple 11 && body.getArg! 6 == f then
-    return ← mkConstWithFreshMVarLevels ``WPPartial.admissible_triple
+    return ← mkConstWithFreshMVarLevels ``WPAdmissible.admissible_triple
   -- `f` is a function, called as `f a …`: replace `f a` by a variable `c`, and continue with `c`.
   -- `⦃ True ⦄ f n acc ⦃ … ⦄` becomes `fun c => ⦃ True ⦄ c acc ⦃ … ⦄`, for `a := n`.
   let .forallE x A T _ := α | throwError "no admissibility rule"

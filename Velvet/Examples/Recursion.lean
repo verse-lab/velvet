@@ -5,7 +5,6 @@ public meta import Velvet
 
 open Std.WP
 open Lean.Order
-open WPPartial
 
 method rec countUp (n : Nat)
   returns (res : Nat)
