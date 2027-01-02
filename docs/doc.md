@@ -183,6 +183,30 @@ and leaves goals that do not involve its internals: the method's body, with the 
 going to an approximation that satisfies the goal, and for each triple, that its `signals` allow
 divergence, since fixpoint induction proves partial correctness.
 
+When proving total correctness (`signals False`) for a recursive program where what decreases is in
+the state (or mixes arguments and state), use `Triple.by_measure` to pin the measure to a logical
+variable `k`, then apply standard Lean induction (`Nat.strongRecOn`, `WellFoundedRelation.wf.induction`,
+with `generalizing` for changing arguments):
+
+```lean
+def drain : StateT Nat DivM Unit := do
+  let s ← get
+  if s = 0 then pure () else
+    set (s - 1)
+    drain
+partial_fixpoint
+
+example : Triple drain (fun _ => True) (fun _ s => s = 0) False := by
+  apply Triple.by_measure (fun s : Nat => s); intro k
+  induction k using Nat.strongRecOn with
+  | ind k ih =>
+    rw [drain]
+    velvet_vcgen [ih] with finish
+```
+
+See [`ByMeasure.lean`](Velvet/Examples/ByMeasure.lean) for examples with `prove_correct`, changing
+arguments (`generalizing`), and lexicographic `(arg, state)` measures.
+
 See [`Recursion.lean`](Velvet/Examples/Recursion.lean) for
 complete recursive proofs, including methods with `given` parameters.
 
